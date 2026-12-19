@@ -35,6 +35,7 @@ from .batch import (BatchPhoto, BatchProgress, BatchReference, BatchResult, Same
 from .color import (Color, GradeWheel, Match, PointColor, as_float, build_cube, fit_match,
                     neutral_balance, palette, point_color_mask, rgb_to_lab)
 from .color_gpu import accelerator
+from . import lens_gpu
 from .curves import CHANNELS, IDENTITY, Levels
 from .denoise import backend_label
 from .depth import DEPTH_KINDS, ready as depth_ready
@@ -489,6 +490,8 @@ class MainWindow(QMainWindow):
         data_path = (Path(data_dir) if data_dir is not None else
                      Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)))
         self.models = configure_store(data_path / 'models')
+        from .lens_analysis import configure_analysis_cache
+        configure_analysis_cache(data_path / 'lens-analysis')
         self.thumb_cache = ThumbnailCache(data_path / 'thumbnails')
         portrait_v2.configure_models(data_path)
         self.film_dir = data_path / 'film-presets'
@@ -558,6 +561,11 @@ class MainWindow(QMainWindow):
         self.detail_failed = False
         self.redraw_light_index = None
         accelerator.set_enabled(self.settings.value('color_compute', 'auto') != 'cpu')
+        # 2026-12-18 owner decision: the Lens Blur GPU option is shelved (RTX 3080 and M4 both slower than
+        # the CPU). Always off, whatever an earlier test build stored; TONERELAY_LENS_GPU=1 still works for development.
+        lens_gpu.set_enabled(False)
+        from . import lens_blur as _lens_blur
+        _lens_blur.PARALLEL_TILES[0] = self.settings.value('lens_parallel', True, type=bool)
         self.auto_demo_path = None
         self.clone_point = None
         self.display_warp = None
@@ -1923,6 +1931,13 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda _checked, value=key: self._set_compute_mode(value))
             compute.addAction(action)
         compute.addSeparator()
+        self.lens_parallel_action = compute.addAction('鏡頭模糊平行處理（依可用記憶體自動調整）')
+        self.lens_parallel_action.setCheckable(True)
+        self.lens_parallel_action.setChecked(self.settings.value('lens_parallel', True, type=bool))
+        self.lens_parallel_action.setToolTip('同時處理多個區塊，結果逐像素相同。只在可用記憶體足夠時加開區塊；'
+                                             '記憶體不足時自動改回一次一塊，單一區塊失敗會單獨重算。')
+        self.lens_parallel_action.triggered.connect(self._set_lens_parallel)
+        compute.addSeparator()
         compute.addAction('開啟模型庫…', self._model_center)
         language_menu = self.menuBar().addMenu('語言')
         self.language_group = QActionGroup(self)
@@ -2138,9 +2153,14 @@ class MainWindow(QMainWindow):
             return {}, {}
         candidates = tuple(path for path in paths if path not in self.photo_index)
         try:
-            return self.catalog.read_many(candidates), self.catalog.read_marks(candidates)
+            stored = self.catalog.read_many(candidates), self.catalog.read_marks(candidates)
         except sqlite3.Error:
             return {}, {}
+        newer = getattr(self.catalog, 'newer', {})
+        if newer and hasattr(self, 'status'):
+            set_text(self.status, f'有 {len(newer)} 張照片的編輯來自較新版本的 ToneRelay，'
+                                  '部分新設定在這個版本無法顯示；請更新後再編輯，以免覆蓋。')
+        return stored
 
     def _register_photos(self, paths, stored, marks):
         for path in paths:
@@ -3442,6 +3462,13 @@ class MainWindow(QMainWindow):
         accelerator.set_enabled(value == 'auto')
         self._sync_engine_status()
         self._queue_preview(1)
+
+    def _set_lens_parallel(self, on):
+        from . import lens_blur as _lens_blur
+        self.settings.setValue('lens_parallel', bool(on))
+        _lens_blur.PARALLEL_TILES[0] = bool(on)
+        if getattr(self, 'lens_panel', None) is not None:
+            self.lens_panel.refresh_backend()
 
     def _sync_engine_status(self):
         provider = self.display_ai_mattes.get('_relight_backend')

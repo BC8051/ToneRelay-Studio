@@ -68,6 +68,83 @@ class LensPanelTests(unittest.TestCase):
         self.p.apply.click()
         self.settle()
 
+    def test_auto_focus_v2_checkbox(self):
+        """2.4.1 task A: off by default, per photo, stored as auto_focus 2 with subject focus."""
+        self.w._open_tool('lens')
+        panel = self.w.lens_panel
+        self.assertFalse(panel.focus_v2.isChecked())
+        self.assertEqual(panel.settings.auto_focus, 1)
+        panel.focus_v2.click()
+        if self.w.current is not None and self.w.current.photo is not None:
+            self.assertEqual(self.w.current.optics.lens.auto_focus, 2)
+            self.assertEqual(self.w.current.optics.lens.mode, 'subject')
+            panel.focus_v2.click()
+            self.assertEqual(self.w.current.optics.lens.auto_focus, 1)
+
+    def test_falloff_v2_checkbox(self):
+        """2.4.1 edge round: off by default, per photo, stored as falloff 2."""
+        self.w._open_tool('lens')
+        panel = self.w.lens_panel
+        self.assertFalse(panel.falloff_v2.isChecked())
+        self.assertTrue(panel.falloff_v2.isHidden())   # failed blind test 2: hidden unless an edit uses it
+        self.assertEqual(panel.settings.falloff, 1)
+        panel.falloff_v2.click()
+        if self.w.current is not None and self.w.current.photo is not None:
+            self.assertEqual(self.w.current.optics.lens.falloff, 2)
+            panel.falloff_v2.click()
+            self.assertEqual(self.w.current.optics.lens.falloff, 1)
+
+    def test_subject_select_v2_checkbox(self):
+        """2.4.1 subject-selection round: off by default, per photo, stored as subject_select 2."""
+        self.w._open_tool('lens')
+        panel = self.w.lens_panel
+        self.assertFalse(panel.select_v2.isChecked())
+        self.assertEqual(panel.settings.subject_select, 1)
+        panel.select_v2.click()
+        if self.w.current is not None and self.w.current.photo is not None:
+            self.assertEqual(self.w.current.optics.lens.subject_select, 2)
+            panel.select_v2.click()
+            self.assertEqual(self.w.current.optics.lens.subject_select, 1)
+
+    def test_thin_interval_checkbox(self):
+        """Round 3: candidate 4 is opt-in under 主體選取 v2 and toggles between 4 and 2."""
+        self.w._open_tool('lens')
+        panel = self.w.lens_panel
+        self.assertFalse(panel.select_thin.isChecked())
+        panel.select_v2.click()
+        if self.w.current is not None and self.w.current.photo is not None:
+            self.assertTrue(panel.select_thin.isEnabled())
+            panel.select_thin.click()
+            self.assertEqual(self.w.current.optics.lens.subject_select, 4)
+            self.assertTrue(panel.select_v2.isChecked())
+            panel.select_thin.click()
+            self.assertEqual(self.w.current.optics.lens.subject_select, 2)
+
+    def test_grain_match_checkbox(self):
+        """Grain round: opt-in, per photo, stored as grain 2; hair option stays hidden (failed its gate)."""
+        self.w._open_tool('lens')
+        panel = self.w.lens_panel
+        self.assertFalse(panel.grain_match.isChecked())
+        self.assertTrue(panel.hair_full.isHidden())
+        panel.grain_match.click()
+        if self.w.current is not None and self.w.current.photo is not None:
+            self.assertEqual(self.w.current.optics.lens.grain, 2)
+            panel.grain_match.click()
+            self.assertEqual(self.w.current.optics.lens.grain, 1)
+
+    def test_backend_status_and_gpu_shelved(self):
+        """2.4.1: the panel shows what each stage ran on; the GPU option is shelved and forced off."""
+        from tone_relay import lens_gpu
+        self.assertFalse(hasattr(self.w, 'lens_gpu_action'))
+        with patch.dict(os.environ, {'TONERELAY_LENS_GPU': ''}):
+            self.assertFalse(lens_gpu.enabled())
+            self.w._open_tool('lens')
+            self.w.lens_panel.show_maps(self.w.lens_panel.maps)
+            text = self.w.lens_panel.backend.text()
+            self.assertIn('光圈卷積', text)
+            lens_rows = [row for row in text.splitlines() if not row.startswith('調色')]   # 調色 is the colour pipeline's own GPU
+            self.assertNotIn('GPU', '\n'.join(lens_rows))
+
     def test_controls_and_history(self):
         w, p = self.w, self.p
         self.assertIn('lens', [item.key for item in matching_tools('bokeh')])

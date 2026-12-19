@@ -1,3 +1,29 @@
+## Lens Blur GPU · 2.4.1 round (feature/lens-blur-gpu-2.4, 2026-12-18, in progress)
+
+- 2026-12-20 Lens Blur unattended follow-up: release prep (hidden failed option, edit feature marker); grain matching opt-in (passes); hair window hidden (gate fail); front objects measured, no automatic change; on-disk analysis cache; blind test 5 sent.
+
+- 2026-12-19 Lens Blur subject selection round 3: candidate 4 (interval ignores thin structures) passes P3M (300 unseen) and regression; opt-in checkbox; default unchanged.
+
+- 2026-12-19 Lens Blur subject selection round 2 (P3M + synthetic + regression): candidate 3 failed P1 and regression, not shipped; default stays candidate 2. See docs/studio/LENS-SELECT2-241.md.
+
+- 2026-12-18 Lens Blur subject-selection round: `subject_select = 2` opt-in. Candidate 1 failed G-H; candidate 2 passes tuning gates. Blind test 3: vs Lightroom 9/8/33 (edges 4–2), registered wins clause fails; vs current 7/8/14. Fresh-photo blind test 4: 8 / 1 / 11, so new edits default to subject_select 2 (BiRefNet ready); existing edits unchanged. See docs/studio/LENS-SELECT-241.md.
+
+- 2026-12-18 Lens Blur edge round: `falloff = 2` opt-in (focal-plane falloff + guided subject matte). Tuning gates all pass; validation E2 halo fails (DSCF0007), so not default. Round-2 blind test: owner prefers current over falloff 2 (12 vs 5); vs Lightroom 8 / 18 / 24 ties. Rejected as default; next bottleneck is subject selection. See docs/studio/LENS-EDGE-241.md.
+
+Owner Claude (Lens Blur GPU). Base `release/2.4.0` @ `e8a00b9`; draft PR #21 into `integration/studio-2.4.1`.
+- Diagnosis: the bokeh renderer in 2.4.0 is CPU-only. With the native core, convolution is 19–40 % of render time, so GPU convolution alone is bounded at ~1.2–1.7×. Gates G1–G3 were pre-registered before any GPU number ([LENS-GPU-241.md](docs/studio/LENS-GPU-241.md)).
+- Added (off by default): wgpu correlation (Metal / D3D12 / Vulkan) with row bands, out-of-memory and device-loss fallback, self test and cancel; 後端狀態 panel; physical-hardware acceptance kit with Mac / Windows launchers in the package; acceptance build identity 2.4.1-gpu.1 Build 20411.
+- Evidence: software adapter only (G1 max 1 code at 520, 1560 and 40 MP). M4 and RTX 3080 are 未驗證.
+- Task A ([LENS-AUTOFOCUS-A.md](docs/studio/LENS-AUTOFOCUS-A.md)): the owner's catalog shows 6 of 10 photos manually adjusted. Root cause: the focus interval centres on the nearest subject peak (outstretched hands, props, railing), so faces fall outside it. Candidate C3 on the tuning set: lower-bound error vs manual +.18–.32 → ≤ .01, head blur 91–100 % → ~3 %. Frozen set unopened; no product change yet.
+- Lightroom pack: inventoried privately; photos never committed.
+- Hardware (gpu.1):
+  - RTX 3080: G1 and G3 pass, G2 fails → GPU off.
+  - M4: wgpu never started (Rubicon-ObjC missing from the Mac runtime).
+  - Both: ONNX GPU sessions refused by the strict CPU-node rule.
+  - Fixed in gpu.2 and gpu.3.
+- CPU round ([LENS-CPU-241.md](docs/studio/LENS-CPU-241.md)): bit-identical rewrites, plus parallel tiles sized by free memory. On 2 vCPU, 40 MP goes from 22.6 s to 12.7 s; the owner accepted the memory trade-off.
+- Task A: auto_focus 2 is in the product (opt-in). Frozen validation passed M1–M5 and failed M6 on one photo, so it stays opt-in.
+
 ## Studio 2.4.0-beta.3 · Build 20402 (2026-12-18, Beta in Actions artifacts — not a release)
 
 Hosted: [run 50215358370](https://github.com/BC8051/ToneRelay-Studio/actions/runs/50215358370) from `e32687f` succeeded — tests on ubuntu-24.04, windows-2022, macos-15, macos-15-intel; Apple Silicon, Intel Mac and Windows x64 ZIPs built, downloaded back and verified. No physical M4 / RTX 3080.

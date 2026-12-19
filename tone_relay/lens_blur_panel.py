@@ -9,8 +9,9 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBo
                                QPushButton, QVBoxLayout, QWidget)
 
 from .i18n import set_text
+from . import lens_backends
 from .lens_analysis import DEVICE, pin_models
-from .lens_blur import Correction, LensBlur, SHAPES, STYLES, focus_range
+from .lens_blur import Correction, LensBlur, SHAPES, STYLES, focus_range, subject_focus_v2
 from .model_store import MODNET
 from .widgets import Knob, label
 
@@ -203,6 +204,41 @@ class LensPanel(QWidget):
         self.subject = button(line, '主體對焦', self.auto_focus)
         self.area = button(line, '點選或框選', lambda: self.choose('area'))
         self.area.setCheckable(True)
+        self.focus_v2 = QCheckBox('自動對焦 v2：臉部優先＋完整主體（實驗性）')
+        self.focus_v2.setToolTip('主體對焦改為涵蓋整個主體、頭部與臉部的深度，避免臉被當成背景模糊。'
+                                 '只影響這張照片；拖曳焦點範圍兩端即可手動覆寫。')
+        self.focus_v2.clicked.connect(lambda on: self.change(auto_focus=2 if on else 1, mode='subject', enabled=True))
+        v.addWidget(self.focus_v2)
+        self.falloff_v2 = QCheckBox('邊緣保護＋漸進景深（實驗性）')
+        self.falloff_v2.setToolTip('主體（含髮絲、衣服邊緣）完整保持清晰，背景依與焦平面的距離逐漸變糊，'
+                                   '不再在主體後方留下一片清晰區。同一強度下模糊會比較重，可再降低強度。只影響這張照片。')
+        self.falloff_v2.clicked.connect(lambda on: self.change(falloff=2 if on else 1, mode='subject', enabled=True))
+        v.addWidget(self.falloff_v2)
+        self.falloff_v2.setVisible(False)   # failed blind test 2 (LENS-EDGE-241.md); shown only for edits that use it
+        self.select_v2 = QCheckBox('主體選取 v2：精細遮罩＋邊緣保護（實驗性）')
+        self.select_v2.setToolTip('主體改用 BiRefNet Lite 精細遮罩，排除明顯在主體後方的其他人或物，'
+                                  '並保護主體邊緣（髮絲、衣服）不被背景模糊吃掉。需要安裝 BiRefNet Lite，'
+                                  '首次分析較慢。只影響這張照片。')
+        self.select_v2.clicked.connect(lambda on: self.change(subject_select=2 if on else 1, mode='subject', enabled=True))
+        v.addWidget(self.select_v2)
+        self.select_thin = QCheckBox('　＋對焦不受細長物影響（實驗性）')
+        self.select_thin.setToolTip('從人物延伸出去的電線、桿子等細長物不再撐大對焦範圍（例如連到天花板的電線讓背景'
+                                    '幾乎不模糊的情況）。遮罩與髮絲不受影響。只影響這張照片。')
+        self.select_thin.clicked.connect(lambda on: self.change(subject_select=4 if on else 2, mode='subject', enabled=True))
+        v.addWidget(self.select_thin)
+        self.hair_full = QCheckBox('　＋髮絲完整保護（實驗性）')
+        self.hair_full.setToolTip('髮梢與半透明髮絲完整保持清晰，不再半糊；主體旁的背景可能多保留一點清晰。'
+                                  '只影響這張照片。')
+        self.hair_full.clicked.connect(lambda on: self.change(hair=2 if on else 1, mode='subject', enabled=True))
+        v.addWidget(self.hair_full)
+        self.hair_full.setVisible(False)    # regression gate failed (LENS-HAIR-241.md); owner to decide
+        self.grain_match = QCheckBox('顆粒匹配：模糊區補回原本的顆粒（實驗性）')
+        self.grain_match.setToolTip('真實鏡頭的模糊發生在感光元件加入雜訊之前，所以背景也有和主體一樣的顆粒。'
+                                    '開啟後依原圖的顆粒程度補回模糊區，避免清晰主體旁出現過度平滑的背景。只影響這張照片。')
+        self.grain_match.clicked.connect(lambda on: self.change(grain=2 if on else 1, enabled=True))
+        v.addWidget(self.grain_match)
+        self.focus_note = label('', 'Meta', True)
+        v.addWidget(self.focus_note)
         self.viz = QCheckBox('深度視覺化')
         self.viz.setToolTip('暖色為近景，冷色為遠景，綠色為焦內')
         self.viz.clicked.connect(lambda: editor._queue_preview(1))
@@ -220,7 +256,9 @@ class LensPanel(QWidget):
         line = row()
         button(line, '開啟模型庫…', editor._model_center)
         button(line, '改用目前模型', lambda: self.change(depth_model='', subject_model=''))
+        v.addWidget(label('後端狀態', 'Section'))
         self.backend = label('', 'Meta', True)
+        self.backend.setToolTip('每一段實際使用的運算後端與回退原因')
         v.addWidget(self.backend)
         v.addWidget(label('焦點與模糊修正', 'Section'))
         line = row()
@@ -280,6 +318,16 @@ class LensPanel(QWidget):
         self.viz.setEnabled(settings.enabled)
         self.matte.setChecked(bool(settings.alpha_model))
         self.device.setChecked(settings.depth_model == DEVICE)
+        self.focus_v2.setChecked(settings.auto_focus == 2)
+        self.falloff_v2.setChecked(getattr(settings, 'falloff', 1) == 2)
+        self.falloff_v2.setVisible(getattr(settings, 'falloff', 1) == 2)
+        self.select_v2.setChecked(getattr(settings, 'subject_select', 1) in (2, 3, 4))
+        self.select_thin.setChecked(getattr(settings, 'subject_select', 1) == 4)
+        self.select_thin.setEnabled(getattr(settings, 'subject_select', 1) in (2, 4))
+        self.hair_full.setChecked(getattr(settings, 'hair', 1) == 2)
+        self.hair_full.setEnabled(getattr(settings, 'subject_select', 1) in (2, 3, 4))
+        self.hair_full.setVisible(getattr(settings, 'hair', 1) == 2)
+        self.grain_match.setChecked(getattr(settings, 'grain', 1) == 2)
         for name in ('amount', 'cat_eye', 'boost', 'foreground', 'background', 'transition'):
             self.params[name].set_value(getattr(settings, name)*100)
         self.conf.setEnabled(settings.enabled)
@@ -292,7 +340,17 @@ class LensPanel(QWidget):
             return False
         return 'confidence' if self.conf.isChecked() else True
 
+    def refresh_backend(self, maps=None):
+        """2.4.1: what each stage actually ran on (depth, subject, convolution, compositing, colour)."""
+        maps = self.maps if maps is None else maps
+        try:
+            set_text(self.backend, lens_backends.text(maps))
+            self.backend.setToolTip(lens_backends.tooltip(maps))
+        except Exception as error:      # noqa: BLE001 - a status line must never break the panel
+            set_text(self.backend, f'後端狀態無法讀取 · {error}')
+
     def show_maps(self, maps):
+        self.refresh_backend(maps)
         key = None if maps is None else (id(maps), self.settings.mode, self.settings.region,
                                         self.settings.low, self.settings.high)
         if maps is not None and self.maps is maps and getattr(self, '_band_key', None) == key:
@@ -300,15 +358,20 @@ class LensPanel(QWidget):
         self._band_key = key
         self.maps = maps
         s = self.settings
+        set_text(self.focus_note, '')
         if maps is None:
             self.band.hist[:] = 0.
             bounds = s.low, s.high
-            set_text(self.backend, '')
         else:
             self.band.hist = np.sqrt(np.histogram(maps.depth, 72, (0., 1.))[0])
             self.band.hist /= max(1., self.band.hist.max())
-            bounds = focus_range(maps.depth, s, maps.subject)
-            set_text(self.backend, ' · '.join(filter(None, maps.backends)) + '  /  Bokeh CPU')
+            bounds = focus_range(maps.depth, s, maps.subject, getattr(maps, 'faces', ()))
+            if s.mode == 'subject' and s.auto_focus == 2:
+                _, note = subject_focus_v2(maps.depth, s, maps.subject, getattr(maps, 'faces', ()))
+                faces = len(getattr(maps, 'faces', ()))
+                set_text(self.focus_note, f'自動對焦 v2 · 臉部 {faces} 張' + (f' · ⚠ {note}' if note else ''))
+            else:
+                set_text(self.focus_note, '')
         self.band.bounds = bounds
         self.band.update()
         for box, value in zip(self.ends, reversed(bounds)):

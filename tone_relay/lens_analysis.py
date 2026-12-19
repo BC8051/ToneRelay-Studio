@@ -1,5 +1,8 @@
 """Pinned local analysis. A cache belongs to one renderer and adjusted source."""
 from base64 import b64decode
+import hashlib
+import os
+import threading
 from dataclasses import dataclass, replace
 from functools import cached_property
 from io import BytesIO
@@ -14,7 +17,7 @@ from PIL import Image
 from .ai_masks import subject_probability
 from .depth import depth_map
 from .depth_refinement import edge_refiner, strand_depth
-from .lens_blur import relative_map, render_lens
+from .lens_blur import prune_thin, relative_map, render_lens, select_subject
 from .model_store import REGISTRY, store
 from .portrait_matte import portrait_alpha
 
@@ -34,12 +37,28 @@ def _registered(family, version):
 
 
 def pin_models(settings, manager):
-    """Capture versions on activation. Existing saved versions remain authoritative."""
+    """Capture versions on activation. Existing saved versions remain authoritative.
+
+    A first activation (no subject model pinned yet) is a new edit: it starts with subject selection v2 when
+    BiRefNet Lite is installed and fits this machine (owner blind test 4, docs/studio/LENS-SELECT-241.md).
+    Edits that already pinned their models keep whatever subject_select they have."""
     def active(family):
         item = manager.active(family)
         return item.version if item else ''
-    return replace(settings, depth_model=settings.depth_model or active('depth'),
-                   subject_model=settings.subject_model or active('subject'))
+    fields = dict(depth_model=settings.depth_model or active('depth'),
+                  subject_model=settings.subject_model or active('subject'))
+    if not settings.subject_model and NEW_EDIT_SUBJECT_SELECT == 2 and manager is not None:
+        from .model_store import BIREFNET
+        try:
+            ready = manager.location(BIREFNET) is not None and manager.model_fits(BIREFNET)
+        except Exception:      # noqa: BLE001 - a broken model store just keeps the 2.4.1 behaviour
+            ready = False
+        if ready:
+            fields['subject_select'] = 2
+    return replace(settings, **fields)
+
+
+NEW_EDIT_SUBJECT_SELECT = 2   # 1 restores the 2.4.1 default for new edits
 
 
 def device_plane(path, frame):
@@ -96,6 +115,7 @@ class LensMaps:
     versions: tuple
     sample: np.ndarray | None = None      # analysis frame, kept for the on-demand confidence view
     depth_model: object = None
+    faces: tuple = ()                     # 2.4.1: normalised (x, y, w, h) face boxes (YuNet), for auto_focus 2
 
     @cached_property
     def _refine(self):
@@ -122,7 +142,98 @@ class LensMaps:
             except Exception:       # noqa: BLE001 - a hint only: show the plain depth view
                 kwargs['confidence'] = None
         return render_lens(image, self.depth, settings, subject=self.subject,
-                           refine=self._refine, **kwargs)
+                           refine=self._refine, faces=self.faces, **kwargs)
+
+
+def detect_faces(sample):
+    """YuNet boxes as normalised (x, y, w, h), the detector 人像修飾 uses. () if the model is missing."""
+    try:
+        from .retouch import ASSETS
+        model = np.frombuffer((ASSETS / 'face.onnx').read_bytes(), dtype=np.uint8)
+    except (ImportError, OSError):
+        return ()
+    detector = cv2.FaceDetectorYN.create('onnx', model, np.empty(0, np.uint8), (640, 640), .77, .3, 80)
+    from .imaging import resize_photo
+    for side in (640, 352):
+        reduced = (resize_photo(sample, side) >> 8).astype(np.uint8) if sample.dtype == np.uint16 else \
+            np.clip(resize_photo(sample, side) * 255, 0, 255).astype(np.uint8)
+        h, w = reduced.shape[:2]
+        pixels = np.zeros((side, side, 3), np.uint8)
+        pixels[:h, :w] = reduced[..., ::-1]
+        detector.setInputSize((side, side))
+        _, found = detector.detect(pixels)
+        if found is not None and len(found):
+            return tuple((float(x / w), float(y / h), float(bw / w), float(bh / h)) for x, y, bw, bh in found[:, :4])
+    return ()
+
+
+# On-disk cache of model outputs (depth, subject probability, portrait alpha, faces) so reopening a photo or
+# exporting it does not run the models again. Keyed by a hash of the analysis sample and the model versions;
+# results stay on this computer. None disables it (tests, command-line tools).
+ANALYSIS_DIR = None
+ANALYSIS_LIMIT = 800 * 2 ** 20
+_DISK_LOCK = threading.Lock()
+
+
+def configure_analysis_cache(folder, limit=None):
+    global ANALYSIS_DIR, ANALYSIS_LIMIT
+    ANALYSIS_DIR = Path(folder) if folder else None
+    if limit is not None:
+        ANALYSIS_LIMIT = int(limit)
+
+
+def _sample_digest(sample):
+    digest = hashlib.sha1(np.ascontiguousarray(sample).view(np.uint8))
+    digest.update(repr((sample.shape, str(sample.dtype))).encode())
+    return digest.hexdigest()
+
+
+def _disk_path(stage, digest, *parts):
+    tag = hashlib.sha1(repr((stage, parts)).encode()).hexdigest()[:16]
+    return ANALYSIS_DIR / f'{digest[:2]}' / f'{digest}-{stage}-{tag}.npz'
+
+
+def _disk_read(target):
+    try:
+        with np.load(target, allow_pickle=False) as z:
+            data = {k: z[k] for k in z.files}
+        os.utime(target)
+        return data
+    except (OSError, ValueError, KeyError, EOFError):
+        return None
+
+
+def _disk_write(target, **arrays):
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temp = target.with_suffix(f'.{os.getpid()}.{threading.get_ident()}.tmp')
+        with open(temp, 'wb') as handle:
+            np.savez_compressed(handle, **arrays)
+        os.replace(temp, target)
+        _disk_prune()
+    except OSError:
+        pass
+
+
+def _disk_prune():
+    with _DISK_LOCK:
+        try:
+            files = [(f.stat().st_mtime, f.stat().st_size, f) for f in ANALYSIS_DIR.glob('*/*.npz')]
+        except OSError:
+            return
+        total = sum(size for _, size, _ in files)
+        for _, size, f in sorted(files):
+            if total <= ANALYSIS_LIMIT:
+                break
+            try:
+                f.unlink()
+                total -= size
+            except OSError:
+                pass
+
+
+def _version_of(version):
+    return next((item for item in REGISTRY if item.version == version), None)
 
 
 def analyze(image, settings, *, cache=None, gpu=False, progress=None, path=None, geometry_changed=False):
@@ -142,35 +253,93 @@ def analyze(image, settings, *, cache=None, gpu=False, progress=None, path=None,
         raise ValueError('修飾後請使用 AI 深度')
     dep = (None, path) if device else _registered('depth', settings.depth_model)
     sub = _registered('subject', settings.subject_model)
+    select = getattr(settings, 'subject_select', 1)
+    if select in (2, 3, 4):
+        from .compute import clear_fallback, note_fallback
+        from .model_store import BIREFNET
+        try:
+            sub = _registered('subject', BIREFNET.version)
+            clear_fallback('subject_select')
+        except ValueError as error:   # BiRefNet missing or too large here: keep the pinned model, say so
+            note_fallback('subject_select', sub[0].label, f'主體選取 v2 無法使用 BiRefNet：{error}')
     mat = _registered('portrait_alpha', settings.alpha_model) if settings.alpha_model else None
-    key = (dep, sub, mat, gpu)
+    key = (dep, sub, mat, gpu, select)
     if cache.get('key') == key:
         return cache['maps']
     from .imaging import resize_photo
     # Match the editor's analysis grid. The render still consumes the full RGB16 frame.
     sample = resize_photo(image, 1560)
+    disk = ANALYSIS_DIR is not None and not device
+    if disk and cache.get('_digest_of') is not sample:
+        cache['_digest'], cache['_digest_of'] = _sample_digest(sample), sample
+    digest = cache.get('_digest') if disk else None
     stage('鏡頭模糊 · 深度分析')
     if device:
         depth, provider = device_plane(path, image.shape[:2]), 'GDepth'
     else:
-        depth, provider = depth_map(sample, gpu=gpu, cache=cache, model=dep[0])
+        dkey = ('depth', dep[0].version, bool(gpu))
+        if cache.get('_disk_depth_key') == dkey:
+            depth, provider = cache['_disk_depth']
+        else:
+            stored = _disk_read(_disk_path(*dkey[:1], digest, *dkey[1:])) if disk else None
+            if stored is not None and stored['depth'].ndim == 2:
+                depth, provider = stored['depth'].astype(np.float32), str(stored['provider'])
+            else:
+                depth, provider = depth_map(sample, gpu=gpu, cache=cache, model=dep[0])
+                if disk:
+                    _disk_write(_disk_path(*dkey[:1], digest, *dkey[1:]), depth=np.asarray(depth, np.float32),
+                                provider=np.array(provider))
+            cache['_disk_depth_key'], cache['_disk_depth'] = dkey, (depth, provider)
     stage('鏡頭模糊 · 主體分析')
     if cache.get('subject_key') != (sub, gpu):
-        cache['subject_result'] = subject_probability(sample, gpu=gpu, strict=True, selection=sub)
+        skey = (sub[0].version if sub[0] is not None else str(sub[1]), bool(gpu))
+        stored = _disk_read(_disk_path('subject', digest, *skey)) if disk else None
+        used = _version_of(str(stored['used'])) if stored is not None else None
+        if stored is not None and used is not None:
+            cache['subject_result'] = stored['probability'].astype(np.float32), str(stored['provider']), used
+        else:
+            cache['subject_result'] = subject_probability(sample, gpu=gpu, strict=True, selection=sub)
+            if disk:
+                prob, prov, used = cache['subject_result']
+                _disk_write(_disk_path('subject', digest, *skey), probability=np.asarray(prob, np.float16),
+                            provider=np.array(prov), used=np.array(used.version))
         cache['subject_key'] = sub, gpu
     probability, subject_provider, used = cache['subject_result']
     alpha, alpha_provider = None, None
     if mat:
         stage('鏡頭模糊 · 人像透明度')
         if cache.get('alpha_key') != mat:
-            cache['alpha_result'] = portrait_alpha(resize_photo(sample, 1536), weight=mat[1])
+            akey = (mat[0].version if mat[0] is not None else str(mat[1]),)
+            stored = _disk_read(_disk_path('alpha', digest, *akey)) if disk else None
+            if stored is not None:
+                cache['alpha_result'] = stored['alpha'].astype(np.float32), str(stored['provider'])
+            else:
+                cache['alpha_result'] = portrait_alpha(resize_photo(sample, 1536), weight=mat[1])
+                if disk:
+                    _disk_write(_disk_path('alpha', digest, *akey), alpha=np.asarray(cache['alpha_result'][0], np.float16),
+                                provider=np.array(cache['alpha_result'][1]))
             cache['alpha_key'] = mat
         alpha, alpha_provider = cache['alpha_result']
+    if 'faces' not in cache:
+        stored = _disk_read(_disk_path('faces', digest)) if disk else None
+        if stored is not None:
+            cache['faces'] = tuple(tuple(float(v) for v in row) for row in stored['faces'].reshape(-1, 4))
+        else:
+            try:
+                cache['faces'] = detect_faces(sample)
+                if disk:
+                    _disk_write(_disk_path('faces', digest), faces=np.asarray(cache['faces'], np.float64).reshape(-1, 4))
+            except Exception:      # noqa: BLE001 - faces only refine auto_focus 2; never block the render
+                cache['faces'] = ()
+    if select in (2, 3, 4):
+        probability = select_subject(probability, depth, cache['faces'])
+    if select == 3:
+        probability = prune_thin(probability)
     for plane in (depth, probability, alpha):
         if plane is not None:
             plane.setflags(write=False)
     maps = LensMaps(depth, probability, alpha, (provider, subject_provider, alpha_provider),
                     (DEVICE if device else dep[0].version, used.version, settings.alpha_model),
-                    None if device else sample, None if device else dep[0])
+                    None if device else sample, None if device else dep[0], cache['faces'])
     cache.update(key=key, maps=maps)
     return maps

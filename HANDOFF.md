@@ -1,3 +1,56 @@
+# Lens Blur GPU · 2.4.1 round (feature/lens-blur-gpu-2.4) — in progress (2026-12-18)
+
+Owner: Claude (Lens Blur GPU). Base `release/2.4.0` @ `e8a00b9`; review by draft PR into `integration/studio-2.4.1` (new, from the same commit). Does not touch the 2.4.0 release, its tag or other chats' branches.
+
+**Unattended follow-up (2026-12-20).** The owner asked for the six follow-ups to be done while away. Defaults are unchanged.
+- **Release prep:** the failed falloff option is hidden, and edits that use new lens fields carry `features.lens = 2` and trigger a newer-version notice. The version number waits for the owner's 2.4.1 / 2.5 decision.
+- **Grain matching (`grain = 2`):** passes N1–N4 and ships opt-in ([LENS-GRAIN-241.md](docs/studio/LENS-GRAIN-241.md)).
+- **Hair protection (`hair = 2`):** narrowly fails one validation gate and the per-photo regression gate, so it is hidden ([LENS-HAIR-241.md](docs/studio/LENS-HAIR-241.md)).
+- **Objects in front / railings:** no safe automatic rule, recommendation only ([LENS-FRONT-241.md](docs/studio/LENS-FRONT-241.md)).
+- **Analysis disk cache:** export and later sessions skip the models ([LENS-OPS-241.md](docs/studio/LENS-OPS-241.md)).
+- **Blind test 5** (grain, hair, thin structures) was sent privately.
+
+**Subject-selection round 3 (2026-12-19, [LENS-SELECT3-241.md](docs/studio/LENS-SELECT3-241.md)):** candidate 4 uses thin-structure pruning only for the focus interval and leaves the mask untouched. All gates pass:
+- 300 unseen P3M images: masks identical, fringe unchanged, synthetic cable 96.3 % vs 51.5 %.
+- Owner-photo regression: edge drop ≤ .003, and 05518 blur is restored.
+Ships opt-in as 「＋對焦不受細長物影響（實驗性）」. New edits keep candidate 2 until a fresh-photo blind test.
+
+**Subject-selection round 2 (2026-12-19, [LENS-SELECT2-241.md](docs/studio/LENS-SELECT2-241.md)):** no new owner photos, so P3M-500-NP (MIT, 200 images, workspace only), synthetic tests, and regression on the owner's 20 photos. Candidate 3 (thin pruning + interval from core) fixed the cable (100 %) but cut real hair (recall .868 → .776) and regressed the fountain edge (.841). It failed and does not ship. Synthetic spill is ~0, so the renderer is not the halo source. P3M confirms candidate 2 as the default (IoU .974 → .994, background kept sharp .049 → .005).
+
+**Subject-selection round (2026-12-18, [LENS-SELECT-241.md](docs/studio/LENS-SELECT-241.md)):** opt-in `LensBlur.subject_select = 2` (BiRefNet Lite + drop components behind the focal plane + guided-matte edge protection; checkbox 「主體選取 v2」, default off). Candidate 1 failed G-H. Candidate 2 passes all tuning gates (edges 1.010 / .993). It regresses on 0027 / 0007 among the 6 already-seen photos (reported only). Blind test 3: vs Lightroom 9 wins / 8 losses / 33 ties (first time ahead; edges 4–2), but the registered "wins ≥ 12" clause fails. vs current on seen photos 7 / 8 / 14 (current preferred on 0027, 0007). Stays opt-in. Fresh-photo validation (4 photos): E1 and G-S pass, G-H not testable, a connected cable under-blurs DSC05518. Deciding blind test 4: candidate 8 / current 1 / 11 ties (edges 3–0), so **new edits now start with subject_select 2** when BiRefNet Lite is installed and fits; existing edits unchanged. Open: cable / leaning wall interval stretch, bright-subject spill, speed on owner hardware 未驗證.
+
+**Edge round (2026-12-18, [LENS-EDGE-241.md](docs/studio/LENS-EDGE-241.md)):** from the owner's blind A/B. New opt-in `LensBlur.falloff = 2` (checkbox 「邊緣保護＋漸進景深（實驗性）」, default off; old edits unchanged). Passed all four pre-registered gates on the 10 tuning photos. On the 6 validation photos E1/T1/S1 pass but **E2 (halo) fails** (DSCF0007 +.061, still +.066 when strength-matched), so it is not the default. Round-2 owner blind test (79 pairs): vs Lightroom 8 wins / 18 losses / 24 ties; vs current 5 / 12 / 12, so **rejected as default** (kept opt-in, off). Root cause: subject selection (mask errors), not the renderer.
+
+**Diagnosis (done first, see [LENS-GPU-241.md](docs/studio/LENS-GPU-241.md)):** in 2.4.0 the bokeh renderer is CPU-only (native C core or OpenCV); the F7 WGSL kernel never entered Studio. Depth tries Core ML (Mac) / DirectML (Windows) then falls back silently; U²-Net-P and MODNet are CPU-only; drag-preview colour is CPU. With the native core, correlation is only 19–40 % of render time (the 78–80 % figure is the OpenCV path), so GPU correlation alone is bounded at ~1.7× (still) / ~1.2× (40 MP). Gates G1–G3 are pre-registered in that file.
+
+Reproduce: `python scripts/fetch_raw_qa.py ../fixtures`; `python scripts/stage_models.py ../models` plus U²-Net-P (`ModelStore(root).install(SUBJECT)`); `PYTHONPATH=. python benchmarks/lens_backend_probe.py prepare ../fixtures/X-T5.RAF ../probe ../models`; `... profile ../probe out.json --sides 520,1560` (add `TONERELAY_LENS_NATIVE=0` for the OpenCV path).
+
+Status at `fc7448f`: opt-in GPU correlation (`tone_relay/lens_gpu.py`, menu 運算 › 鏡頭模糊 GPU 加速（實驗性）, `TONERELAY_LENS_GPU=1`), 後端狀態 panel (`tone_relay/lens_backends.py`), acceptance kit (`scripts/lens_gpu_acceptance.py`, `Run_LensGPU_Acceptance_*`) — software-adapter G1/G3 pass, G2 not-run; M4 / RTX 3080 未驗證. Acceptance build: Actions run 50244292213 (beta-24 workflow dispatched on this branch, `c3f0ac1`, identity 2.4.1-gpu.1 Build 20411). Task A ([LENS-AUTOFOCUS-A.md](docs/studio/LENS-AUTOFOCUS-A.md)): baseline, gates M1–M6 and tuning-set candidate C3 recorded; product change and the single frozen-set validation are next. Local test commands: `PYTHONPATH=. python -m unittest tests.test_lens_gpu tests.test_lens_backends tests.test_lens_panel` (set `TONERELAY_LENS_GPU_ALLOW_CPU=1` to use a software adapter); kit self check: `python scripts/lens_gpu_acceptance.py --models ../models --raw-dir ../fixtures --out ../kit --allow-software`.
+
+**Acceptance build (Actions run 50244292213, success, from `c3f0ac1`, kept until 2027-01-17):**
+
+| Artifact | inner ZIP bytes | inner ZIP SHA-256 | URL |
+|---|---:|---|---|
+| ToneRelay-2.4.1-gpu.1-Mac_AppleSilicon | 967,891,993 | `ce3a98030b74d44edefaad0952aa9d7f3999527f4c26538d5389b27e9aa6ccbd` | https://github.com/BC8051/ToneRelay-Studio/actions/runs/50244292213/artifacts/17204389915 |
+| ToneRelay-2.4.1-gpu.1-Mac_Intel | 958,437,332 | `ec1e6f0d07174adf70f1b131b359a767d909ae686614f450a9072a7bc37a5874` | https://github.com/BC8051/ToneRelay-Studio/actions/runs/50244292213/artifacts/17205593404 |
+| ToneRelay-2.4.1-gpu.1-Windows_x64 | 965,005,757 | `27ed37ca75a6d13daf09bfbd2f90954453339a9e46e99675b2471dc37046384a` | https://github.com/BC8051/ToneRelay-Studio/actions/runs/50244292213/artifacts/17205192103 |
+| ToneRelay-2.4.1-gpu.1-Source | 248,284,197 | `bdf969408ded4d40cf5926c101ccfb491042ef5b06b360bc8f4f4ccf0545be51` | https://github.com/BC8051/ToneRelay-Studio/actions/runs/50244292213/artifacts/17205765269 |
+
+CI built, re-downloaded, hashed and smoke-tested each app; the kit launcher itself was not run in CI.
+
+**Acceptance build 2.4.1-gpu.3 (Actions run 50272692512, from `09fef26`, kept until 2027-01-17):**
+
+| Artifact | inner ZIP bytes | inner ZIP SHA-256 | status | URL |
+|---|---:|---|---|---|
+| ToneRelay-2.4.1-gpu.3-Mac_AppleSilicon | 967974801 | `f8316321ec4df7c30d23a41bed2f48b1804746b22399b2f28433cb83e22f5c28` | verified | https://github.com/BC8051/ToneRelay-Studio/actions/runs/50272692512/artifacts/17219444313 |
+| ToneRelay-2.4.1-gpu.3-Windows_x64 | 965014431 | `7fc74f11caf8feba23244a3be224cddac65c32871755d62eeba4e093a97d2394` | verified | https://github.com/BC8051/ToneRelay-Studio/actions/runs/50272692512/artifacts/17221076890 |
+| ToneRelay-2.4.1-gpu.3-Mac_Intel | – | `None` | verification still running at 11:35 UTC | https://github.com/BC8051/ToneRelay-Studio/actions/runs/50272692512/artifacts/17222361269 |
+| ToneRelay-2.4.1-gpu.3-Source | 248319588 | `876ceb0c21ad029fa412347dc8c552c505cbc1bbe35106ea724748edf29a22fc` | built | https://github.com/BC8051/ToneRelay-Studio/actions/runs/50272692512/artifacts/17220462545 |
+
+**Owner rule (2026-12-18):** Lens Blur depth testing (depth, auto focus, Lightroom comparison) uses the owner's own original photos. Those photos stay private: never in this public repository, Actions artifacts, public releases or public pages; only in the working environment, the private Claude project and files sent directly to the owner. The repository records methods, photo IDs and numbers only. Public RAW fixtures remain for GPU/CPU speed and correctness checks.
+
+Lightroom comparison pack (owner upload, private photos): inventoried in the working environment only; never commit those photos or outputs to this public repository.
+
 # ToneRelay Studio 2.4.0 · Build 20410 (release/2.4.0) — release in progress (2026-12-18)
 
 Owner accepted 2.4 on 2026-12-18 and asked for the official release: content = 2.4.0-beta.3 (`e32687f` + docs), only the version identity changes (2.4.0, Build 20410). Lens Blur stays experimental. Flow: branch `release/2.4.0` → `.github/workflows/release-24.yml` (test, build, clean-download verify on three platforms, then a DRAFT release only) → owner checks the draft → merge to `main`, tag `v2.4.0`, publish. GPU Lens Blur work goes to 2.4.1 (see project doc `ToneRelay_待辦指令_LensBlur_GPU加速`).
