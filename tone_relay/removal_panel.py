@@ -342,6 +342,15 @@ class RemovalPanel(QScrollArea):
                 self._after()
                 self._offer_again()
 
+    def stop_for(self, shots):
+        """These photos are put back to how they came: a repair that still runs for one of them is not applied to it
+        afterwards (it was, when nothing else had been changed on the photo)."""
+        for event in [event for event, asked in self.detached.items() if asked[0] in shots]:
+            event.set()
+            del self.detached[event]
+        if self.repairing and self.asked is not None and self.asked[0] in shots:
+            self._stop()
+
     def stop_all(self):
         """The window closes: nothing goes on."""
         for event in self.detached:

@@ -3779,6 +3779,9 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
         if not selected or self.batch_job is not None or self.export_job is not None:
             return
         self._let_go()
+        self.removal.stop_for(selected)
+        if self.current in selected:
+            self._stop_spot()
         self._commit_crop()                 # (an open crop is kept first: closed after the reset it came back)
         defaults = EditSettings().changes()
         changes = []
