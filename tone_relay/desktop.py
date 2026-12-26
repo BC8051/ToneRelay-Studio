@@ -4529,10 +4529,19 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
         if outside is None or outside.says_the_same(EditSettings.from_edit(shot)):
             return
         if self._ask_sidecar(shot):
-            if self._change_photo('讀取 XMP 的設定', **outside.changes()):
+            # (Another photo can be shown by now: a folder that was still being read is there. It got the settings.)
+            self._let_go()
+            self._commit_crop()
+            self._invalidate_match(shot)
+            change = PhotoChange.apply(shot, **outside.changes())
+            if change is not None:
+                self._record_edit('讀取 XMP 的設定', (change,))
                 self._sync()
-                if shot.photo is not None:
-                    self._queue_preview(1)
+                if self.current is shot:
+                    if shot.portrait != Retouch():
+                        self._request_detection()
+                    if shot.photo is not None:
+                        self._queue_preview(1)
                 self._message('已改用 XMP 的設定，可復原。')
         else:
             self._mark_saved([shot])            # stored again, now: this .xmp is not asked about a second time

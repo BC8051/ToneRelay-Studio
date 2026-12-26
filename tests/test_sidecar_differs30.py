@@ -139,6 +139,34 @@ class Window(unittest.TestCase):
         w._tell_sidecar(shot)                                       # once: nothing is asked a second time
         self.assertEqual(self.asked, ['a.jpg'])
 
+    def test_the_photo_that_was_asked_about_gets_the_settings(self):
+        """While the question is open a folder that was still being read arrives, and another photo is shown."""
+        w, shot = self.w, self.w.current
+        Image.fromarray(np.full((200, 300, 3), 99, np.uint8)).save(self.folder / 'b.jpg')
+        outside = edited(exposure=.7)
+        w.sidecar_differs[shot] = outside
+
+        def ask(window, asked):
+            w.add_files([str(self.folder / 'b.jpg')])
+            self.wait(lambda: w.current is not None and w.current is not shot, 'another photo is shown')
+            return True
+        with patch.object(type(w), '_ask_sidecar', ask):
+            w._tell_sidecar(shot)
+        self.settled()
+        other = w.current
+        self.assertTrue(outside.says_the_same(EditSettings.from_edit(shot)))
+        self.assertTrue(EditSettings().says_the_same(replace(EditSettings.from_edit(other), raw=EditSettings().raw)))
+        w._undo()
+        self.settled()
+        self.assertFalse(outside.says_the_same(EditSettings.from_edit(shot)))
+
+    def test_a_portrait_from_the_xmp_is_looked_for_in_the_photo(self):
+        w, shot = self.w, self.w.current
+        w.sidecar_differs[shot] = replace(edited(), portrait=replace(EditSettings().portrait, smooth=.4))
+        with patch.object(w, '_request_detection') as looked:
+            w._tell_sidecar(shot)
+        looked.assert_called()
+
     def test_kept_as_it_is_here_the_photo_is_stored_again(self):
         w, shot = self.w, self.w.current
         here = EditSettings.from_edit(shot)
