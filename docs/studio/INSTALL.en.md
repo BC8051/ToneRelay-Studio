@@ -4,7 +4,7 @@
 
 ## Huewright Studio 3.0.0 · Build 30000 (formerly ToneRelay)
 
-Download the ZIP for your computer from [Releases](https://github.com/BC8051/Huewright-Studio/releases/latest): `Huewright_3.0.0_Mac_AppleSilicon.zip`, `Huewright_3.0.0_Mac_Intel.zip` or `Huewright_3.0.0_Windows_x64.zip`. Quit the old version and back up your catalog, settings, presets, XMP files and models. Extract the ZIP to a new folder and open `Huewright.app` or `Huewright.exe`. Leave the old `ToneRelay.app` or folder in place. Both use the same edit catalog and settings, so run one at a time.
+Download the ZIP for your computer from [Releases](https://github.com/BC8051/Huewright-Studio/releases/latest): `Huewright_3.0.0_Mac_AppleSilicon.zip`, `Huewright_3.0.0_Mac_Intel.zip` or `Huewright_3.0.0_Windows_x64.zip`. Quit the old version and back up your catalog, settings, presets, XMP files and models. Extract the ZIP to a new folder and open `Huewright.app` or `Huewright.exe`. Leave the old `ToneRelay.app` or folder in place. On its first start 3.0 copies the edits, settings and models of the old version into a folder of its own, once. After that each version keeps its own: edits made in the old one do not appear in 3.0.
 
 The Mac app has an ad-hoc signature and is not notarized by Apple. If macOS blocks the first launch, open System Settings › Privacy & Security and click Open Anyway. Versions from before the rename are not notified of this update. To roll back, quit 3.0, open the old version and restore the backup. See the [3.0.0 release notes](RELEASE-3.0.0.en.md) for what is new, fixed and changed. The sections below keep the file names of their releases.
 

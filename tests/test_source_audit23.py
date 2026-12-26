@@ -15,6 +15,10 @@ class SourceScreening(unittest.TestCase):
         self.assertFalse(list(scan_bytes(b'/home/' + b'agent/.cache/zig')))
         self.assertFalse(list(scan_bytes(b'C:\\Users\\' + b'runneradmin\\AppData')))
 
+    def test_a_link_into_a_private_account_is_found_and_a_public_one_is_not(self):
+        from scripts.audit_sources import PRIVATE_LINK
+        self.assertTrue(PRIVATE_LINK.search(b'[a](https://chat.example/library?file_id=x&account_' + b'id=00000000-0000-4000-8000-000000000000)'))
+        self.assertFalse(PRIVATE_LINK.search(b'https://github.com/BC8051/Huewright-Studio/releases/download/v1.8.1/a.zip'))
 
 
 class Graphs(unittest.TestCase):

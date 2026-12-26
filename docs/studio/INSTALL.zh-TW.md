@@ -4,7 +4,7 @@
 
 ## Huewright Studio 3.0.0 · Build 30000（原名 ToneRelay）
 
-到 [Releases](https://github.com/BC8051/Huewright-Studio/releases/latest) 下載與電腦相符的 ZIP：`Huewright_3.0.0_Mac_AppleSilicon.zip`、`Huewright_3.0.0_Mac_Intel.zip` 或 `Huewright_3.0.0_Windows_x64.zip`。關閉舊版並備份照片目錄、設定、預設、XMP 與模型，再把 ZIP 解壓到新資料夾，開啟 `Huewright.app` 或 `Huewright.exe`。不要覆蓋舊的 `ToneRelay.app` 或資料夾；兩者共用同一份編輯目錄與設定，請一次只開一個。
+到 [Releases](https://github.com/BC8051/Huewright-Studio/releases/latest) 下載與電腦相符的 ZIP：`Huewright_3.0.0_Mac_AppleSilicon.zip`、`Huewright_3.0.0_Mac_Intel.zip` 或 `Huewright_3.0.0_Windows_x64.zip`。關閉舊版並備份照片目錄、設定、預設、XMP 與模型，再把 ZIP 解壓到新資料夾，開啟 `Huewright.app` 或 `Huewright.exe`。不要覆蓋舊的 `ToneRelay.app` 或資料夾。3.0 第一次開啟時會把舊版的編輯、設定與模型複製到自己的資料夾，只複製這一次；之後兩邊各用各的，在舊版做的編輯不會出現在 3.0。
 
 Mac 版採 ad-hoc 簽章，未經 Apple 公證；第一次開啟若被擋下，請到「系統設定 › 隱私權與安全性」按「強制打開」。改名前的舊版收不到這次的更新通知。要回復時，關閉 3.0、開啟舊版並還原升級前的備份。新增、修復與改動見 [3.0.0 版本說明](RELEASE-3.0.0.md)。下方舊版段落保留當時的檔名。
 

@@ -28,4 +28,4 @@
 
 會在目前目錄產生新版 ZIP。解壓後使用 `ToneRelay.app` 或 `ToneRelay.exe`。更新工具保留原 ZIP 和原安裝，也保留 Mac 的簽章資源。重壓縮後的 ZIP 整體 SHA‑256 可能因 zlib 版本而異，程式封裝的成員內容和檔案權限相同。
 
-原版 ZIP 可取自 [Apple Silicon 1.8.1](https://chatgpt.com/library?file_id=libfile_84365c3f6c3481919a7dad7431f34ea8&account_id=ec91fc85-da54-4a20-8f3a-c244bbf928f8)、[Intel Mac 1.8.1](https://chatgpt.com/library?file_id=libfile_a30910ffa99c81919325c2efd538c4e4&account_id=ec91fc85-da54-4a20-8f3a-c244bbf928f8) 或 [Windows x64 1.8.1](https://chatgpt.com/library?file_id=libfile_4f8b1d06e468819180e78dc51d4d7817&account_id=ec91fc85-da54-4a20-8f3a-c244bbf928f8)。
+原版 ZIP 可取自 [Apple Silicon 1.8.1](https://github.com/BC8051/Huewright-Studio/releases/download/v1.8.1/ToneRelay_1.8.1_Mac_AppleSilicon.zip)、[Intel Mac 1.8.1](https://github.com/BC8051/Huewright-Studio/releases/download/v1.8.1/ToneRelay_1.8.1_Mac_Intel.zip) 或 [Windows x64 1.8.1](https://github.com/BC8051/Huewright-Studio/releases/download/v1.8.1/ToneRelay_1.8.1_Windows_x64.zip)。

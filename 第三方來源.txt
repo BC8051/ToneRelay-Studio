@@ -100,7 +100,16 @@
   https://github.com/xiongzhu666/Sky-Segmentation-and-Post-processing
   https://huggingface.co/JianyuanWang/skyseg
 
-EoMT Small（2.8 起；人物、天空、建築、植物、山、水面、地面的 AI 選取）
+• BiRefNet Lite（ZhengPeng7 等人，MIT）。精細的主體、背景與人物邊緣遮罩。
+  使用 CoderViking/birefnet-lite-onnx 的 ONNX 匯出，來源版本 dc06453148f01ef4131f17e9b791345e32e8ee78。
+  授權附於 assets/LICENSE-BiRefNet.txt。
+  https://github.com/ZhengPeng7/BiRefNet
+  https://huggingface.co/CoderViking/birefnet-lite-onnx
+• Depth Anything V2 Small（Apache-2.0）。相對深度，供遮罩與鏡頭模糊使用。
+  使用 onnx-community/depth-anything-v2-small-ONNX 的 FP32 與 Q4 匯出，來源版本 c3b67641fd837b2368757101311e5d21e511441e。
+  授權附於 assets/LICENSE-DepthAnythingV2.txt。
+  https://github.com/DepthAnything/Depth-Anything-V2
+• EoMT Small（2.8 起；人物、天空、建築、植物、山、水面、地面的 AI 選取）
   Kerssies 等，TU Eindhoven Mobile Perception Systems Lab，CVPR 2025。
   使用作者公開的 coco_panoptic_eomt_small_640_2x 原始權重，版本 10f5326794a8ce7e0e975791033ae1c13aec3767，未修改。
   授權：MIT，附於 assets/LICENSE-EoMT.txt。骨幹為 Meta 的 DINOv2（Apache-2.0）。
