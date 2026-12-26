@@ -1886,7 +1886,10 @@
       "audit30/B 14e6642",
       "audit30/C 6063db1",
       "audit30/D e53ec7f",
-      "audit30/C 13e58dd (second round: colours out of range)"
+      "audit30/C 13e58dd (second round: colours out of range)",
+      "rel30/D 26c80c3 (release texts, tutorial, install guides, three languages)",
+      "rel30/P 95c331a (packages, native core names, licence notices)",
+      "rel30/N 787dbfa (the code written after the four audits)"
     ],
     "done": [
       "removal.encircled / fill_encircled: ring selection on the people and the objects tab, gap between the ends, way past the photo's edge",
@@ -1906,7 +1909,10 @@
       "file_dialogs.py: the four QFileDialog static functions behind a setting (own_file_dialogs; File menu, shown on Windows): Qt's window, DrawnIcons, Qt's own words through a translator limited to the file window; the folder list draws its icons too (MainWindow._folder_icons)",
       "one_window.py: QLockFile beside the data folder decides the first start, QLocalServer/QLocalSocket carry 'come forward' and the files; desktop.main asks before it makes the window; checked with two real processes on Linux (second start ended with 0 after 0.47 s)",
       "EditStore.read_changed, MainWindow._offer_changed / _apply_changed: the earlier edits of files changed by another program, on request, as one undoable step",
-      "xmp_history.py (xmp-history.sqlite3 in the data folder, ten versions a photo, .bak files taken in), adobe.save_raw_sidecar(history=), File › 較早的 XMP 版本…: apply a version's settings (undoable) or save it as a file"
+      "xmp_history.py (xmp-history.sqlite3 in the data folder, ten versions a photo, .bak files taken in), adobe.save_raw_sidecar(history=), File › 較早的 XMP 版本…: apply a version's settings (undoable) or save it as a file",
+      "last check before the release by three workers (N the day's new code, P packages and upgrade, D texts): catalog repair no longer puts back what was taken out since the copy; a catalog of 0 bytes is refilled; copies made while the clock was ahead do not push new ones out; one window: PySide6's QLockFile.getLockInfo() is (pid, host, program), so the first window was never allowed to the front on Windows (the four failures of run 51942232498); closing and starting programs are waited for; reset stops a repair that still runs; Delete twice on a region never reaches the photo; settings of an .xmp go to the photo that was asked about",
+      "Mac native cores carry @rpath names, not the build folder (checked on a hosted Mac, run 51968259570): a package built on the owner's Mac would have shown his account name",
+      "upgrades with filled folders: 2.4.0 and two 2.8.0 builds -> 3.0.0 twice -> back: nothing lost, nothing asked (Linux)"
     ],
     "open": [
       "moved photos: a fuzz of renames still fails 16 of 100 seeds in extreme patterns (a name used by several photos in turn); the mark would have to be kept by photo, not by path",
@@ -1916,11 +1922,16 @@
       "a repair still computed in the background when the window closes is dropped (said in the known limits)",
       "the photo's edge does not close a ring on a photo that is straightened but not cropped (known limits)",
       "own file window, single window and AllowSetForegroundWindow: not tried on a physical Windows computer (tests on the hosted runner only)",
-      "xmp-history.sqlite3 has no cap on its total size (ten versions a photo)"
+      "xmp-history.sqlite3 has no cap on its total size (ten versions a photo)",
+      "earlier edits applied to a photo another program changed: rating, flag and tag do not come back (said in the notes)",
+      "a repair that ends after a change of folder is offered again, not applied (said in the notes)",
+      "an .xmp dated in the future is asked about at every start until then; earlier XMP versions do not follow a renamed photo",
+      "links with an account id of a private chat are still in main, in the 2.4.0 source and in the history (replaced in the tree for 3.0.0)"
     ],
     "evidence": "the four audit reports of this session, written into the project document named above; hosted tests: see the run of qa-28.yml on the tip",
     "owner_1200": "2026-12-26 12:00 (Taipei), on the 18 open items: 1 the spot brush of the portrait page keeps filling a ring, its hint says so; 2 the photo's edge counts as part of a ring; 3 Delete removes the chosen repair; 4 stays; 5 a repair interrupted by another photo is finished in the background; 6, 8, 9 not done; 7 a difference between the catalog and the XMP is said; 10 to 15 left to the session; 16 to 18 later.",
-    "owner_1820": "2026-12-26 18:20 (Taipei), the five decisions of the 12-25 report: 1 to 3 yes (daily catalog backup, the program's own file window on Windows, one window only); 4 yes (a button to apply the earlier edits of a photo changed by another program); 5 yes, and better: all .bak in one file with a way back to earlier versions."
+    "owner_1820": "2026-12-26 18:20 (Taipei), the five decisions of the 12-25 report: 1 to 3 yes (daily catalog backup, the program's own file window on Windows, one window only); 4 yes (a button to apply the earlier edits of a photo changed by another program); 5 yes, and better: all .bak in one file with a way back to earlier versions.",
+    "owner_2250": "2026-12-26 22:50 (Taipei): start preparing the release; up to three workers. Making it public is a separate yes."
   },
   "qa_round_28": {
     "owner": "2026-12-25 10:40 to 13:14: more accurate AI masks; test every function in depth and report each problem, its cause and its solution; colour match hardly noticeable; portrait retouch; study how to improve lighting. 12-26 00:00: hosted Mac/Windows/Linux test runs under way.",

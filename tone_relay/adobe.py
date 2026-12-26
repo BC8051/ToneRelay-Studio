@@ -56,10 +56,14 @@ def _description(root):
     return ET.SubElement(rdf, ns(RDF, 'Description'), {ns(RDF, 'about'): ''})
 
 
+def _curve_points(points):
+    """A curve in the steps of Camera Raw: two points within one step are one."""
+    return sorted({round(x * 255): round(y * 255) for x, y in points}.items())
+
+
 def _curve_tag(desc, name, points):
     seq = ET.SubElement(ET.SubElement(desc, _crs(name)), ns(RDF, 'Seq'))
-    safe = {round(x * 255): round(y * 255) for x, y in points}
-    for x, y in sorted(safe.items()):
+    for x, y in _curve_points(points):
         ET.SubElement(seq, ns(RDF, 'li')).text = f'{x}, {y}'
 
 
@@ -109,7 +113,8 @@ def _native_grade(desc, grade):
     values = {}
     for prop, tag, scale, low, high in SLIDERS:
         value = desc.get(_crs(tag))
-        if value is not None:
+        # (Our own value, rounded as editable_packet writes it, is that value: it is no change made elsewhere.)
+        if value is not None and value != f'{getattr(grade, prop) * scale:.5g}':
             try:
                 number = float(value) / scale
                 if low <= number <= high:
@@ -127,7 +132,7 @@ def _native_grade(desc, grade):
             valid = (2 <= len(knots) <= 24 and all(len(p) == 2 and all(0 <= v <= 1 for v in p) for p in knots)
                      and all(q[0] > p[0] for p, q in zip(knots, knots[1:])))
             if valid:
-                original = tuple(tuple(round(v * 255) / 255. for v in point) for point in getattr(grade.curves, field))
+                original = tuple((x / 255., y / 255.) for x, y in _curve_points(getattr(grade.curves, field)))
                 if knots != original:
                     curves[field] = knots
         except (AttributeError, ValueError):

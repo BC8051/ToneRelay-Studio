@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
-from time import monotonic, sleep
+from time import monotonic, sleep, time_ns
 import unittest
 from unittest.mock import patch
 
@@ -79,6 +79,19 @@ class Kept(unittest.TestCase):
         self.assertEqual(sorted(round(state.grade.exposure, 2) for state in states), [.1, .2])
         self.assertEqual(self.history.take_in(self.xmp), 0)
 
+    def test_the_bak_files_beyond_ten_are_not_lost(self):
+        self.xmp.write_bytes(b'<now/>')
+        for index in range(KEEP + 4):
+            path = self.photos / f'DSCF0001.xmp.abcdef{index:02d}.bak'
+            path.write_bytes(b'%d' % index)
+            os.utime(path, (1e9 + index, 1e9 + index))
+        self.assertEqual(self.history.take_in(self.xmp), KEEP)
+        self.assertEqual([self.history.packet(self.xmp, version.saved) for version in self.history.versions(self.xmp)],
+                         [b'%d' % index for index in reversed(range(4, KEEP + 4))])
+        self.assertEqual([name for name in self.beside() if name.endswith('.bak')],
+                         [f'DSCF0001.xmp.abcdef{index:02d}.bak' for index in range(4)])
+        self.assertEqual(self.history.take_in(self.xmp), 0)
+
     def test_two_versions_with_one_time_are_two_versions(self):
         # (Windows gave the two .bak files of the test above one time, and the second took the place of the first.)
         for name, content in (('DSCF0001.xmp.aaaaaaaa.bak', b'<first/>'), ('DSCF0001.xmp.bbbbbbbb.bak', b'<second/>')):
@@ -91,6 +104,27 @@ class Kept(unittest.TestCase):
         self.assertEqual([version.written for version in versions], [10**18, 10**18])
         self.assertTrue(self.history.add(self.xmp, b'<third/>', moment=versions[0].saved))    # the same moment once more
         self.assertEqual(len(self.history.versions(self.xmp)), 3)
+
+    def test_a_bak_that_cannot_be_removed_is_taken_in_once(self):
+        """A folder that may only be read: each look at the versions took the same files in again, until they had
+        pushed every other version out."""
+        for index in range(3):
+            path = self.photos / f'DSCF0001.xmp.abcdef0{index}.bak'
+            path.write_bytes(b'%d' % index)
+            os.utime(path, (1e9 + index, 1e9 + index))
+        with patch.object(Path, 'unlink', side_effect=PermissionError('read-only')):
+            for _ in range(5):
+                self.history.take_in(self.xmp)
+        self.assertEqual([self.history.packet(self.xmp, version.saved) for version in self.history.versions(self.xmp)],
+                         [b'2', b'1', b'0'])
+
+    def test_a_version_kept_after_the_clock_was_set_back_stays_the_newest(self):
+        ahead = time_ns() + 10**17
+        for index in range(KEEP):
+            self.history.add(self.xmp, b'%d' % index, moment=ahead + index)
+        self.assertTrue(self.history.add(self.xmp, b'now'))
+        versions = self.history.versions(self.xmp)
+        self.assertEqual((self.history.packet(self.xmp, versions[0].saved), len(versions)), (b'now', KEEP))
 
     def test_a_history_that_cannot_keep_the_file_leaves_a_bak_as_before(self):
         adobe.save_raw_sidecar(self.raw, edited(.1), self.history)

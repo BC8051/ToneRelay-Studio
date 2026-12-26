@@ -32,9 +32,9 @@ python scripts/build_desktop.py --out /path/to/output --target source
 
 macOS 可使用系統 `codesign`，Linux 跨平台打包可傳入 `--mac-signer /path/to/rcodesign`。三份 1.8.1 種子必須符合鎖定清單的檔名、大小和 SHA‑256。
 
-- [1.8.1 Apple Silicon](https://chatgpt.com/library?file_id=libfile_84365c3f6c3481919a7dad7431f34ea8&account_id=ec91fc85-da54-4a20-8f3a-c244bbf928f8)
-- [1.8.1 Intel Mac](https://chatgpt.com/library?file_id=libfile_a30910ffa99c81919325c2efd538c4e4&account_id=ec91fc85-da54-4a20-8f3a-c244bbf928f8)
-- [1.8.1 Windows x64](https://chatgpt.com/library?file_id=libfile_4f8b1d06e468819180e78dc51d4d7817&account_id=ec91fc85-da54-4a20-8f3a-c244bbf928f8)
+- [1.8.1 Apple Silicon](https://github.com/BC8051/Huewright-Studio/releases/download/v1.8.1/ToneRelay_1.8.1_Mac_AppleSilicon.zip)
+- [1.8.1 Intel Mac](https://github.com/BC8051/Huewright-Studio/releases/download/v1.8.1/ToneRelay_1.8.1_Mac_Intel.zip)
+- [1.8.1 Windows x64](https://github.com/BC8051/Huewright-Studio/releases/download/v1.8.1/ToneRelay_1.8.1_Windows_x64.zip)
 
 ## Build 20008 Windows 累積更新
 

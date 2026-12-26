@@ -8,6 +8,7 @@ Mac       Extract the ZIP, drag Huewright.app to Applications and open it.
           verify the developer, open System Settings > Privacy & Security, check the name
           and click Open Anyway.
 Windows   Extract the whole ZIP to one folder and open Huewright.exe (Windows 10/11 x64).
+          If "Windows protected your PC" appears, click More info, then Run anyway.
 The app works offline and never overwrites your original photos. See INSTALL.en.md for
 upgrading and rolling back, and RELEASE-3.0.0.en.md for what is new, fixed and changed.
 
@@ -55,8 +56,8 @@ Select a RAW photo and open Edit › Detail:
     Before 3.0 — To keep the look of earlier versions
 
 - Lens Corrections fix vignetting and distortion automatically for Fujifilm RAF files. If the photo already has masks or brush strokes, you can use Vignetting only.
-- Sharpening starts at 40 and Colour Noise Reduction at 25. If fine texture shows coloured speckles, raise False Colour Suppression.
-- AI RAW Denoise is for high-ISO photos. The first time you move it, its licence is shown, and the model (about 58 MB) downloads after you agree. Try 70–100, release the slider and wait for "Applied to the picture". The first run on each photo takes longer.
+- Sharpening starts at 40 and Colour Noise Reduction at 25. If fine texture shows colored speckles, raise False Colour Suppression.
+- AI RAW Denoise is for high-ISO photos. The first time you move it, its license is shown, and the model (about 58 MB) downloads after you agree. Try 70–100, release the slider and wait for "Applied to the picture". The first run on each photo takes longer.
 - AI Denoise works on JPEG and RAW. If the result is too smooth, raise its Detail slider. Use one of the two AI denoisers at a time.
 
 5. Crop, straighten and correct perspective
@@ -81,7 +82,7 @@ Select a RAW photo and open Edit › Detail:
 ────────────────────────
 
 1. Click Match on the right edge, then Choose Reference or LUT… and pick a photo you like.
-2. Click Analyze and Match. For several photos, select them first and click Batch Color Match.
+2. Click Analyze and Match. For several photos, select them first and click Batch Color Match. With only one selected, it matches every photo in the list.
 3. Adjust with Match Brightness, Match Color and Protect Skin Tones.
 
 For a different scene, keep the default Cross-scene · Preserve Scene Colors. It does not force the reference's sky or clothing colors onto your photo.
@@ -89,11 +90,23 @@ For a different scene, keep the default Cross-scene · Preserve Scene Colors. It
 8. Masks and portraits
 ────────────────────────
 
-- Masks: click Mask on the right edge, choose AI subject, people, background or sky, and click Add Mask. Press L for a linear gradient or R for a radial one, O to show the mask, and [ or ] to change the brush size.
+- Masks: click Mask on the right edge, choose AI Subject, AI Person, AI Background, AI Sky or Brush, and click Add Mask. Press L for a linear gradient or R for a radial one; the covered area shows while you draw, and afterwards you drag the handles on the photo to adjust it. Press O to show the mask, and [ or ] to change the brush size.
+- Adding to and subtracting from a mask: with a mask selected, click Add, Subtract or Intersect and choose a brush, a gradient or an AI selection. For example, select the person, then Subtract › Brush and paint over what was selected by mistake; holding Alt/Option while painting erases.
+- A ⚠️ beside a mask's name means that the fine subject model is damaged or missing and a coarser one is in use. Click Model on the left edge, select BiRefNet Lite · Detailed Subject and click Download / Resume.
 - Portrait: click Detect Main Person, then adjust skin, face or body. For studio photos, try Even Backdrop and Smooth Clothes under Skin › Backdrop & Clothes, starting at 50.
-- Remove: paint over or circle passers-by, wires and clutter. An on-device model fills in the background.
 
-9. Lens Blur (experimental)
+9. AI Removal & Repair
+────────────────────────
+
+1. Click Remove on the right edge, open the Objects tab and use AI repair brush · LaMa. For people you can also use Detect people on the People tab.
+2. Paint over the object, or draw a ring round it: when you release, everything inside is selected, and the ends need not quite meet. If the object touches the photo's edge, draw in from the edge and back to it.
+3. If too much is selected, tick Subtract and paint it away. To start again, click Clear selection.
+4. Click Apply repair (Confirm removal on the People tab). You can go to another photo while it is computed: it is finished in the background and applied to its own photo. If that photo was edited meanwhile and the repair cannot be applied, go back to it and click Repair Again.
+5. To take a repair away, first choose it in the Applied regions list, then press Delete (or click Delete region). Regenerate computes it again. If you have not chosen it in the list, Delete deletes the photo.
+
+Note: A repair that is still being computed when you quit is not kept. After repairing a large area with Spots & dust · Heal, check it at 100%.
+
+10. Lens Blur (experimental)
 ────────────────────────
 
 1. Click Blur on the right edge and tick Apply Lens Blur. The first time, depth analysis takes a few seconds.
@@ -103,7 +116,7 @@ For a different scene, keep the default Cross-scene · Preserve Scene Colors. It
 
 Note: Lens Blur is not at Lightroom's level yet. Hair and body edges can be blurred by mistake, so check them at 100% before exporting.
 
-10. Creative Rays
+11. Creative Rays
 ────────────────────────
 
 1. Click Beams on the right edge, tick Enable Creative Rays and choose a light mode.
@@ -111,20 +124,35 @@ Note: Lens Blur is not at Lightroom's level yet. Hair and body edges can be blur
 3. For the top light column and stage spotlight, use Beam width and Intensity, or drag the beam's edges on the photo.
 4. Set Light Color by color temperature or with the color wheel. You can use up to four lights.
 
-11. Apply edits to other photos
+12. Apply edits to other photos
 ────────────────────────
 
 1. On the finished photo, press Ctrl+C and tick the groups to copy. Modified Only ticks the ones you changed.
 2. Select other photos and press Ctrl+V.
 3. To copy everything at once, press Ctrl+Shift+C.
 
-12. Export
+13. Export
 ────────────────────────
 
 1. Click Export… at the top right (Shift+E) and choose the file type, size, quality and folder.
 2. After that, Ctrl+E exports with the same settings right away.
-3. For several photos, select them and click Batch Export… (Ctrl+Shift+E).
+3. With several photos selected, Export… exports those. Batch Export… (Ctrl+Shift+E) exports every photo in the list when only one is selected.
 4. For several formats at once, DNG or .cube, click Classic Export Dialog at the bottom of the window.
+
+14. Protect your edits
+────────────────────────
+
+- Daily backup: after its first start each day, the app backs up the edit catalog and keeps the five newest copies. If the catalog is damaged, it uses them by itself to bring edits back and tells you how many. The copies are in:
+  - Mac: ~/Library/Application Support/Huewright/Data/catalog-backups
+  - Windows: %LOCALAPPDATA%\Huewright\Data\catalog-backups
+- Earlier XMP versions (camera RAW): when you save with Photo › Save XMP for Selected RAWs (Ctrl+Shift+S), the version it replaces is kept, up to ten per photo. Click File › Earlier XMP Versions…, choose a time, and click Apply This Version's Settings or Save as XMP File….
+- A newer XMP: when the XMP beside a RAW file is newer than the edits on this computer and differs from them, the app asks. Use the XMP's Settings takes the version saved on the other computer; Keep the Edits Here leaves the photo as it is.
+- A photo changed by another program: if it only added keywords or a rating, click Apply Earlier Edits. If the picture or its size is different now, click Do not apply.
+- Renamed or moved photos: click Apply earlier edits when you open the folder. To do it always or never, use Photo › After a photo is renamed or moved.
+- One window only: starting the app while it is running brings its window to the front.
+- Windows, and the app quits when a file window opens: tick File › Use Huewright's Own File Window.
+
+Applying any of these can be undone with Ctrl+Z.
 
 KEYBOARD SHORTCUTS
 
@@ -159,9 +187,9 @@ JPEG, WebP       8-bit delivery formats.
 _RAW.dng         Keeps the sensor data and carries settings Adobe apps can read.
 _Editable.dng    A linear base image. Reopen it in Huewright to go on editing.
 _Rendered.dng    A linear DNG with every effect applied.
-.xmp             Photo > the command that saves XMP for selected RAW files writes it beside
-                 the original. An existing XMP is backed up first.
+.xmp             Photo > Save XMP for Selected RAWs writes it beside the original. The version
+                 it replaces is kept under File > Earlier XMP Versions….
 .cube            An sRGB 3D LUT.
-Crop and rotation are not applied to DNG files. DNG and .cube are in the Classic Export Dialog.
+_RAW.dng and _Editable.dng hold the whole frame, not cropped or rotated. DNG and .cube are in the Classic Export Dialog.
 
-Licences of third-party components and models are in LICENSES.md.
+Licenses of third-party components and models are in LICENSES.md.

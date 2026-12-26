@@ -21,10 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # No macos-15 (Apple silicon) here or below: on 2026-12-24 no hosted runner took those jobs in two runs,
-        # and a test job that never starts keeps every package from being built. The owner builds that package
-        # on his own Mac (scripts/build_trial_mac.sh) and adds it to the draft. Apple-silicon tests last passed
-        # on 9721a97; the stall watch that changed since is tested on the Intel Mac runner.
+        # No macos-15 (Apple silicon) here: on 2026-12-24 no hosted runner took that job in two runs, and a test job
+        # that never starts keeps every package from being built. qa-28.yml runs the same tests there; the package
+        # itself is built and verified on Apple silicon below.
         runner: [ubuntu-24.04, macos-15-intel, windows-2022]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 115         # 7 minutes of set-up, 35 to 60 of tests (hosted Macs differ by 1.6 times), then the smoke and diagnostic steps
@@ -199,6 +198,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Owner 2026-12-26 23:42: every package comes from this workflow, the Apple-silicon and the source ZIP
+          # too. When no Apple-silicon host takes the job (GitHub ends it after 15 minutes), the draft holds the
+          # other two; "Re-run failed jobs" builds the missing ones and makes the draft again with all four.
+          - runner: macos-15
+            target: Mac_AppleSilicon
           - runner: macos-15-intel
             target: Mac_Intel
           - runner: windows-2022
@@ -360,8 +364,7 @@ jobs:
   draft:
     # Creates the v3.0.0 DRAFT from the ZIPs that this run built, read back from GitHub and verified on
     # their own platform: the Windows and Intel Mac ZIPs always, the Apple-silicon and source ZIPs when that
-    # job found a hosted runner (owner 2026-12-24: he builds the Apple-silicon package on his own Mac and adds
-    # it to the draft; the source ZIP is then added from a clean checkout of the same commit).
+    # job found a hosted runner. All four come from here (owner 2026-12-26 23:42).
     needs: native
     if: ${{ always() && github.repository == 'BC8051/Huewright-Studio' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-30]')) }}
     runs-on: ubuntu-24.04
