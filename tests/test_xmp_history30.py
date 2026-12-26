@@ -79,6 +79,19 @@ class Kept(unittest.TestCase):
         self.assertEqual(sorted(round(state.grade.exposure, 2) for state in states), [.1, .2])
         self.assertEqual(self.history.take_in(self.xmp), 0)
 
+    def test_the_bak_files_beyond_ten_are_not_lost(self):
+        self.xmp.write_bytes(b'<now/>')
+        for index in range(KEEP + 4):
+            path = self.photos / f'DSCF0001.xmp.abcdef{index:02d}.bak'
+            path.write_bytes(b'%d' % index)
+            os.utime(path, (1e9 + index, 1e9 + index))
+        self.assertEqual(self.history.take_in(self.xmp), KEEP)
+        self.assertEqual([self.history.packet(self.xmp, version.saved) for version in self.history.versions(self.xmp)],
+                         [b'%d' % index for index in reversed(range(4, KEEP + 4))])
+        self.assertEqual([name for name in self.beside() if name.endswith('.bak')],
+                         [f'DSCF0001.xmp.abcdef{index:02d}.bak' for index in range(4)])
+        self.assertEqual(self.history.take_in(self.xmp), 0)
+
     def test_two_versions_with_one_time_are_two_versions(self):
         # (Windows gave the two .bak files of the test above one time, and the second took the place of the first.)
         for name, content in (('DSCF0001.xmp.aaaaaaaa.bak', b'<first/>'), ('DSCF0001.xmp.bbbbbbbb.bak', b'<second/>')):

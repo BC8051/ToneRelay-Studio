@@ -93,12 +93,16 @@ class XmpHistory:
     def take_in(self, sidecar):
         """The .bak files earlier versions of the program left beside `sidecar` (its name, eight characters of
         Python's temporary names, .bak, and nothing else) become versions, by the time each was written, and are
-        removed once they are kept. The number taken in."""
+        removed once they are kept. The number taken in. Those for which the ten have no room stay where they are
+        (they were removed for good: a folder with fourteen lost four)."""
         sidecar = Path(sidecar)
         pattern = re.compile(re.escape(sidecar.name) + r'\.[A-Za-z0-9_]{8}\.bak\Z')
         try:
             found = sorted((path for path in sidecar.parent.iterdir() if pattern.fullmatch(path.name) and path.is_file()),
                            key=lambda path: path.stat().st_mtime_ns)
+            moments = [version.saved for version in self.versions(sidecar)] + [path.stat().st_mtime_ns for path in found]
+            oldest = min(sorted(moments, reverse=True)[:KEEP], default=0)
+            found = [path for path in found if path.stat().st_mtime_ns >= oldest]
         except OSError:
             return 0
         taken = 0
