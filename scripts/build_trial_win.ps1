@@ -1,5 +1,5 @@
 # Build the Windows x64 package on this PC. The counterpart of build_trial_mac.sh: the same steps, in the same
-# order, as the packaging job of .github/workflows/release-28.yml.
+# order, as the packaging job of .github/workflows/release-30.yml.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\build_trial_win.ps1
 #

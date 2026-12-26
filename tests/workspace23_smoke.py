@@ -75,8 +75,8 @@ def _exercise(app, window, mode):
 
     window.folder_action.trigger()
     assert window.folder_panel.isVisible() != folders
-    assert window.settings.value('workspace/folders', type=bool) != folders
+    assert window.settings.value('workspace/simple/folders', type=bool) != folders
     window.folder_action.trigger()
     assert window.folder_panel.isVisible() == folders
-    assert window.settings.value('workspace/folders', type=bool) == folders
+    assert window.settings.value('workspace/simple/folders', type=bool) == folders
     assert not matching_tools('no-such-tool-30229')

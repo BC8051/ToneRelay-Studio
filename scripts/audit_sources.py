@@ -16,6 +16,8 @@ CREDENTIALS = {
 
 # Exclude the legacy build account and GitHub-hosted runner homes from personal path warnings.
 PERSONAL_PATH = re.compile(rb'(?:/Users/|/home/|[A-Za-z]:[\\/]Users[\\/])(?!agent[/\\]|runner(?:admin)?[/\\])[-A-Za-z0-9._\x80-\xff]+[/\\]')
+# A link into somebody's own account (3.0: the install guide led to files of a chat library, with the account's id).
+PRIVATE_LINK = re.compile(rb'https?://[^\s)<>"]*[?&]account_id=[-0-9a-f]{16,}')
 SENSITIVE_EXTENSIONS = {'.pem', '.pfx', '.p12', '.key', '.arw', '.nef', '.raf', '.cr2', '.cr3',
                         '.dng', '.jpg', '.jpeg', '.hif', '.heic', '.tif', '.tiff', '.psd'}
 
@@ -86,6 +88,8 @@ def main():
         data = path.read_bytes()
         for label in scan_bytes(data):
             problems.append(f'{path.relative_to(ROOT)}: potential {label}')
+        if PRIVATE_LINK.search(data):
+            problems.append(f'{path.relative_to(ROOT)}: link into a private account')
         if path.suffix in WEIGHTS and not weightless_graph(path.relative_to(ROOT).as_posix(), len(data)):
             problems.append(f'Model weight tracked instead of manifest: {path.relative_to(ROOT)}')
         if path.parent == ROOT / '.github/workflows':

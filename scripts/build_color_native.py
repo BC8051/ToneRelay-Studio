@@ -43,7 +43,7 @@ def compile_core(out):
     flags = ['-std=c99', '-O3', '-ffp-contract=off', '-fno-fast-math', '-fvisibility=hidden', '-Wall', '-Wextra']
     if sys.platform == 'darwin':
         flags += ['-dynamiclib', '-arch', 'arm64' if machine() == 'arm64' else 'x86_64',
-                  f'-mmacosx-version-min={MAC_MIN}', '-Wl,-headerpad_max_install_names']
+                  f'-mmacosx-version-min={MAC_MIN}', '-Wl,-headerpad_max_install_names', '-install_name', '@rpath/' + target.name]
     else:
         flags += ['-shared', '-fPIC']
     subprocess.run([cc, *flags, str(SOURCE), '-o', str(target)], check=True)
