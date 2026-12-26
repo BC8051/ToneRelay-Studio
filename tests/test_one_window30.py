@@ -185,7 +185,7 @@ class Starts(unittest.TestCase):
         process.kill()
         process.wait()
         (self.folder / 'window.lock').write_text('\n'.join(text[:2] + ['another-name'] + ['0' * len(line) for line in text[3:]]),
-                                                 encoding='utf-8')
+                                                 encoding='utf-8', newline='\n')
         self.assertIn(self.later(wait=.5), ('first', 'in its place'))
 
     def test_without_a_way_to_answer_or_to_lock_nobody_is_kept_waiting(self):
