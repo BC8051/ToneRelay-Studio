@@ -76,7 +76,7 @@ The first stable release named **Huewright** (formerly ToneRelay), and the succe
 ### Stability and speed
 - The interface froze for seconds when browsing RAW folders and on the first AI removal.
 - The app kept retrying, and slowed down, next to a photo that could not be opened.
-- The app closed when a file dialog opened (Windows).
+- The app closing suddenly when a file window opened (Windows): one possible cause is removed. If it still happens on your computer, use Huewright's own file window, described above.
 - The app waited forever for a graphics driver that did not answer, or when closing with work still running.
 - A RAW file that was not copied completely used up all memory. The app now says that the file is incomplete.
 
