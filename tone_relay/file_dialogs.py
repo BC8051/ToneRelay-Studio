@@ -8,6 +8,8 @@ the window is Qt's, its icons are drawn here (asking the system for a file's ico
 so are the icons of the folder list in the main window (MainWindow._set_own_dialogs).
 
 The four functions have the names, arguments and answers of QFileDialog's static ones."""
+import re
+
 from PySide6.QtCore import QFileInfo, QLibraryInfo, QRectF, Qt, QTranslator
 from PySide6.QtGui import QAbstractFileIconProvider, QColor, QIcon, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import QApplication, QFileDialog
@@ -106,8 +108,14 @@ def _ask(parent, title, start, filters, mode, accept=QFileDialog.AcceptMode.Acce
         dialog.setIconProvider(icons)
         dialog.setFileMode(mode)
         dialog.setAcceptMode(accept)
-        if accept == QFileDialog.AcceptMode.AcceptSave and start:
-            dialog.selectFile(start)
+        if accept == QFileDialog.AcceptMode.AcceptSave:
+            # A name typed without its ending gets it, as in the system's window, and before it is asked whether to
+            # replace a file: "a" was written as "a", or over an a.png without a question.
+            ending = re.search(r'\*\.(\w+)', filters or '')
+            if ending:
+                dialog.setDefaultSuffix(ending[1])
+            if start:
+                dialog.selectFile(start)
         try:
             accepted = dialog.exec() == QFileDialog.DialogCode.Accepted
             return (dialog.selectedFiles() if accepted else []), (dialog.selectedNameFilter() if accepted else '')

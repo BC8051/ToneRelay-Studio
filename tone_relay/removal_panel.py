@@ -890,7 +890,10 @@ class RemovalPanel(QScrollArea):
                 return
             background = Path(name)
         shot = self.editor.current
-        name, _ = file_dialogs.getSaveFileName(self, tr('另存 PNG…'), shot.path.stem+'_cutout.png', 'PNG (*.png)')
+        name, _ = file_dialogs.getSaveFileName(self, tr('另存 PNG…'),
+                                               # (beside the photo: a bare name is in the folder the program was
+                                               # started in, which on Windows is the program's own)
+                                               str(shot.path.with_name(shot.path.stem+'_cutout.png')), 'PNG (*.png)')
         if not name:
             return
         path = Path(name).with_suffix('.png')

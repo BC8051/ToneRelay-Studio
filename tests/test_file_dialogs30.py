@@ -97,6 +97,36 @@ class Dialogs(unittest.TestCase):
         file_dialogs.set_own(False)
         self.assertFalse(self.app.testAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs))
 
+    def test_a_name_typed_without_its_ending_gets_it_and_a_file_there_is_asked_about(self):
+        from PySide6.QtWidgets import QLineEdit, QMessageBox
+        file_dialogs.set_own(True)
+
+        def typed(name):
+            def answer(dialog):
+                dialog.findChild(QLineEdit).setText(name)
+                dialog.accept()
+            return answer
+        self.answer(typed('typed'))
+        name, _ = file_dialogs.getSaveFileName(None, 't', str(self.folder / 'x.xmp'), 'XMP (*.xmp)')
+        self.assertEqual(Path(name).name, 'typed.xmp')
+        asked = []
+
+        def over(dialog):                                   # a.png is there: Qt asks, and hears no
+            def no():
+                box = QApplication.activeModalWidget()
+                if not isinstance(box, QMessageBox):
+                    self.timer.singleShot(5, no)
+                    return
+                asked.append(box.text())
+                box.button(QMessageBox.StandardButton.No).click()
+            self.timer.singleShot(5, no)
+            typed('a')(dialog)
+            dialog.reject()
+        self.answer(over)
+        self.assertEqual(file_dialogs.getSaveFileName(None, 't', str(self.folder / 'x.png'), 'PNG (*.png)'), ('', ''))
+        self.assertEqual(len(asked), 1)
+        self.assertIn('a.png', asked[0])
+
     def test_its_words_are_in_the_language_of_the_interface_and_only_its_own(self):
         from PySide6.QtCore import QCoreApplication
         file_dialogs.set_own(True)
