@@ -56,7 +56,7 @@ def compile_core():
     if sys.platform == 'darwin':
         flags = [f for f in flags if f not in ('-shared',)] + [
             '-dynamiclib', '-arch', 'arm64' if machine() == 'arm64' else 'x86_64',
-            f'-mmacosx-version-min={MAC_MIN}', '-Wl,-headerpad_max_install_names']
+            f'-mmacosx-version-min={MAC_MIN}', '-Wl,-headerpad_max_install_names', '-install_name', '@rpath/' + target.name]
     subprocess.run([cc, *flags, str(SOURCE), '-o', str(target), '-lm'], check=True)
     return target, cc, flags
 

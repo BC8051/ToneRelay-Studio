@@ -84,8 +84,10 @@ def compile_one(name, extra, out):
         flags = ['-std=c99', '-O3', '-ffp-contract=off', '-fno-fast-math', '-fvisibility=hidden',
                  '-Wall', '-Wextra', *extra]
         if sys.platform == 'darwin':
+            # The library's own name: without -install_name the linker writes the whole output path into it, and a
+            # package that the owner builds on his Mac would tell everybody the name of his home folder.
             flags += ['-dynamiclib', '-arch', 'arm64' if machine() == 'arm64' else 'x86_64',
-                      f'-mmacosx-version-min={MAC_MIN}', '-Wl,-headerpad_max_install_names']
+                      f'-mmacosx-version-min={MAC_MIN}', '-Wl,-headerpad_max_install_names', '-install_name', '@rpath/' + target.name]
         else:
             flags += ['-shared', '-fPIC']
         cmd = [cc, *flags, str(SOURCE), '-o', str(target)]
