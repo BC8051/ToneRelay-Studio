@@ -2,6 +2,7 @@
 import os
 import platform
 import runpy
+import subprocess
 import sys
 from hashlib import file_digest
 from pathlib import Path
@@ -124,6 +125,38 @@ def check_raw_open():
         print(f'RAW open: {"by path" if open_file_releases_gil() else "from memory"} on this platform', flush=True)
 
 
+def check_new_in_3(root):
+    """3.0: what the one window and the program's own file window need of the packaged Qt, which is older than both:
+    a local server that a second start reaches, and Qt's words for its file window in the two Chinese languages."""
+    from PySide6.QtCore import QCoreApplication, QLibraryInfo
+    from tone_relay import file_dialogs, one_window
+    folder = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath))
+    for name in file_dialogs._QT_WORDS.values():
+        words = file_dialogs._Words()
+        assert words.load(name, str(folder)), (name, folder)
+        assert words.translate('QFileDialog', '&New Folder') and not words.translate('Elsewhere', '&New Folder'), name
+    first = one_window.OneWindow(root / 'one-window')
+    assert first.first()
+    asked = []
+    first.receive(asked.append)
+    code = ('import sys; from PySide6.QtCore import QCoreApplication; from tone_relay.one_window import OneWindow; '
+            'app = QCoreApplication([]); one = OneWindow(sys.argv[1]); print(one.first(), one.tell(["photo.RAF"]))')
+    try:                                # (a program of its own, as the second click is one)
+        second = subprocess.Popen([sys.executable, '-B', '-s', '-X', 'utf8', '-c', code, str(root / 'one-window')],
+                                  stdout=subprocess.PIPE, text=True)
+        end = monotonic() + 60
+        while second.poll() is None and monotonic() < end:
+            QCoreApplication.processEvents()
+            sleep(.01)
+        if second.poll() is None:
+            second.kill()
+        answer = second.communicate()[0].strip()
+        assert answer == 'False True' and asked == [['photo.RAF']], (answer, asked)
+    finally:
+        first.release()
+    print('A second start reaches the first window; Qt has its file window in both Chinese languages', flush=True)
+
+
 def raw_roundtrip(out):
     folder = os.environ.get('TR_RAW_QA')
     if not folder:
@@ -169,6 +202,7 @@ def main():
         app.setQuitOnLastWindowClosed(False)
         test_dir = Path(__file__).resolve().parent
         runpy.run_path(str(test_dir / 'test_updates23.py'))['simulate_update_check']()
+        check_new_in_3(root)
         window = MainWindow(settings=QSettings(str(root / 'prefs.ini'), QSettings.Format.IniFormat),
                             data_dir=root)
         # wgpu's native backend must import (2.4.1: the Mac runtime lacked Rubicon-ObjC, so every wgpu path —
