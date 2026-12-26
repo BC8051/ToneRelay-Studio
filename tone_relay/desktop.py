@@ -8015,11 +8015,14 @@ def main():
     one = None
     if not check_dir:
         # 3.0: a second start brings the window of the first to the front and ends (one_window.py).
-        one = one_window.OneWindow(one_window.folder(), app)
-        if not one.first():
-            if one.tell([argument for argument in sys.argv[1:] if not argument.startswith('-')]):
+        try:
+            one = one_window.OneWindow(one_window.folder(), app)
+            if not one.first() and one.tell([os.path.abspath(argument) for argument in sys.argv[1:]
+                                             if not argument.startswith('-')]):
                 sys.exit(0)
-            one = None                      # (the one that runs does not answer: this start goes on)
+        except OSError as error:            # (a data folder that cannot be made: the window says so itself)
+            logging.warning('No guard against a second window: %r', error)
+            one = None
     if check_dir:
         probe = Path(check_dir)
         settings = QSettings(str(probe / 'launch.ini'), QSettings.Format.IniFormat)
@@ -8028,7 +8031,7 @@ def main():
         window = MainWindow()
     window.show()
     if one is not None:
-        one.receive(lambda paths: one_window.come_forward(window, paths))
+        one.receive(lambda paths: one_window.come_forward(window, paths), lambda: window.closing or window.closed)
     if check_dir:
         QTimer.singleShot(100, window.close)
     elif '--demo' in sys.argv:
@@ -8039,7 +8042,7 @@ def main():
                           else window._check_models())
         QTimer.singleShot(8000, window._backup_catalog)
     result = app.exec()
-    if one is not None:
+    if one is not None and not window.jobs:         # (with work left, _leave still saves: the place is kept to the end)
         one.release()
     if check_dir and result == 0 and window.catalog is not None and not window.isVisible() and not window.jobs:
         receipt = probe / 'startup-ok.pending'
