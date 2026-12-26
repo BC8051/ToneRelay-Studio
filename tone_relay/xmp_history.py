@@ -48,17 +48,25 @@ class XmpHistory:
 
     def add(self, sidecar, packet, written=None, moment=None):
         """Keep `packet`, the content of `sidecar` that is about to be replaced. The same content as the newest kept
-        version is not kept twice. Raises sqlite3.Error or OSError when it cannot be kept: the caller must then keep
-        it in another way before it replaces the file."""
-        name, moment = _key(sidecar), moment or time_ns()
+        version is not kept twice (nor, with a `moment` of its own, one that is there already). Raises sqlite3.Error
+        or OSError when it cannot be kept: the caller must then keep it in another way before it replaces the
+        file."""
+        name, given = _key(sidecar), moment is not None
+        moment = moment if given else time_ns()
         written = moment if written is None else written
         packed = zlib.compress(bytes(packet), 6)
 
         def work(db):
             nonlocal moment
-            newest = db.execute('SELECT packet FROM versions WHERE path = ? ORDER BY saved DESC LIMIT 1', (name,)).fetchone()
+            newest = db.execute('SELECT packet, saved FROM versions WHERE path = ? ORDER BY saved DESC LIMIT 1',
+                                (name,)).fetchone()
             if newest is not None and bytes(newest[0]) == packed:
                 return False
+            if given and any(bytes(kept) == packed for kept, in db.execute(
+                    'SELECT packet FROM versions WHERE path = ? AND written = ?', (name, written))):
+                return False                # (a .bak that could not be removed, in a folder that may only be read)
+            if not given and newest is not None:
+                moment = max(moment, newest[1] + 1)     # (the clock was set back: this one is the newest all the same)
             # Two versions can have one time: a file system gives two files written one after the other the same time
             # (the clock of Windows moves in steps of milliseconds, FAT keeps two seconds). The later one took the
             # place of the earlier one (found by the test on the Windows runner, 2026-12-26).

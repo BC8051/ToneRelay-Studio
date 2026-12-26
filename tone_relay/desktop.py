@@ -4074,7 +4074,11 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
             return
         for shot in shots:
             if shot.signature is not None:
-                self.pending_saves[shot.path] = (shot.path, shot.signature, time_ns(), EditSettings.from_edit(shot))
+                moment = time_ns()
+                self.pending_saves[shot.path] = (shot.path, shot.signature, moment, EditSettings.from_edit(shot))
+                # (An .xmp saved before this change is not a later one: a photo that was pasted to, its .xmp saved,
+                # and pasted to again before it was ever opened was asked about as if from another computer.)
+                self.catalog.saved_at[shot.path] = moment
         if self.pending_saves:
             self._save_soon()
 
