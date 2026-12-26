@@ -257,6 +257,35 @@ class TheWindow(Base):
         self.app.processEvents()
         self.assertEqual(first.strokes, ())
 
+    def test_it_is_applied_also_when_another_folder_is_open_by_then(self):
+        w, p = self.w, self.p
+        first = w.photos[0]
+        other = self.root / 'other'
+        other.mkdir()
+        Image.fromarray(np.full((200, 300, 3), 90, np.uint8)).save(other / 'elsewhere.png')
+        self.ask()
+        w.browse_folder(other)
+        self.wait(lambda: [shot.path.name for shot in w.photos] == ['elsewhere.png'], 'the other folder')
+        self.gate.set()                             # (the folder opens in the grid: nothing to settle)
+        self.wait(lambda: first.strokes, 'applied to its photo')
+        self.assertEqual((len(first.strokes), w.current.strokes, p.interrupted), (1, (), None))
+        self.assertIn('photo0.png', w.status.text())
+        self.assertIn(first.path, w.pending_saves)
+        w.browse_folder(self.root)
+        self.wait(lambda: first in w.photos, 'back')
+        self.assertIs(w.photo_index[first.path], first)
+        self.assertEqual(len(first.strokes), 1)
+
+    def test_it_is_not_applied_to_a_photo_that_was_deleted_meanwhile(self):
+        w = self.w
+        first = w.photos[0]
+        self.ask()
+        self.show(1)
+        self.assertTrue(w._note_deleted([first.path], 1))
+        self.gate.set()
+        self.wait(lambda: self.p.interrupted is not None, 'ended')
+        self.assertEqual(first.strokes, ())
+
     def test_left_and_shown_again_it_is_applied_as_ever(self):
         w, p = self.w, self.p
         first = w.photos[0]

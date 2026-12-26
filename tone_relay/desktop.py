@@ -3279,7 +3279,7 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
             return
         paths = [shot.path for shot in self.photos if str(shot.path) in names and str(shot.path) in self.catalog.changed]
         count = len(paths) or len(names)
-        text = tr(f'有 {count} 張照片的檔案在編輯之後被其他程式改過，先前的編輯沒有套用；原來的記錄會保留。')
+        text = tr(f'有 {count} 張照片的檔案在編輯之後被其他程式改過，先前的編輯、評分、旗標和標籤沒有套用；原來的記錄會保留。')
         if not paths:                       # (not in the list any more: said, as before)
             self._alert('照片先前的編輯', text)
         elif self._ask_changed(text):
@@ -3298,28 +3298,38 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
 
     def _apply_changed(self, paths):
         """The settings stored for an earlier state of these files, as one step that can be undone. Stored again
-        with it, they are the settings of the files as they are now (the earlier record stays in the catalog)."""
+        with it, they are the settings of the files as they are now (the earlier record stays in the catalog).
+
+        Rating, flag and tag come with them (what a photographer has picked stays with the photo, as in Lightroom),
+        except on a photo that was given one since."""
         try:
             stored = self.catalog.read_changed(paths, .5)
+            marks = self.catalog.read_changed_marks(paths, .5)
         except (sqlite3.Error, OSError) as error:
             self._alert('無法讀取照片設定', describe(error))
             return
         self._let_go()
         self._commit_crop()
         changes = []
-        for path, state in stored.items():
+        for path in dict.fromkeys((*stored, *marks)):
             shot = self.photo_index.get(path)
             if shot is None:
                 continue
-            self._invalidate_match(shot)
-            shot.settings_ready = True
-            change = PhotoChange.apply(shot, **state.changes())
+            values = {}
+            if path in stored:
+                self._invalidate_match(shot)
+                shot.settings_ready = True
+                values = stored[path].changes()
+            if path in marks and shot.catalog_mark == CatalogMark():
+                values['catalog_mark'] = marks[path]
+            change = PhotoChange.apply(shot, **values)
             if change is not None:
                 changes.append(change)
         if not changes:
             self._message('先前的編輯和現在的設定相同')
             return
         self._record_edit('套用先前的編輯', changes)
+        self._marks_changed([change.shot for change in changes if 'catalog_mark' in change.after])
         self._sync()
         if self.current is not None and self.current.path in stored:
             if self.current.portrait != Retouch():
@@ -6619,14 +6629,17 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
 
         3.0 (owner, 2026-12-26): the repair goes on when another photo is shown, and is applied to its photo when
         done, as one step that can be undone. What counts is that the photo's file and settings are the ones the
-        repair was asked for (the count of previews said "changed" for a photo that was only left and shown again)."""
+        repair was asked for (the count of previews said "changed" for a photo that was only left and shown again).
+        It is applied also when another folder is open by then, or a filter hides the photo: the repair is the
+        photo's (it had to be asked for again). Not to a photo that was deleted meanwhile."""
         self._finish_drag_edit()
         shot = self.current
         prior, signature, asked_for = shot.strokes, shot.signature, EditSettings.from_edit(shot).changes()
 
         def as_asked():
             now = EditSettings.from_edit(shot).changes()
-            return (shot in self.photos and shot.signature == signature and shot.strokes == prior
+            return (self.photo_index.get(shot.path) is shot and shot.path not in self._deleted_paths()
+                    and shot.signature == signature and shot.strokes == prior
                     and all(now[name] is value or (name != 'match' and now[name] == value)
                             for name, value in asked_for.items()))
         source, color, optics, portrait, _, analysis, film = self._render_snapshot(shot)

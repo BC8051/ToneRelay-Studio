@@ -39,7 +39,7 @@ A tutorial for the new features, installation and known limitations are in the [
 - **A daily backup of the edit catalog.** A copy is made after the first start of each day, and the five newest are kept. When the catalog file is damaged, the repair brings back from the backup the edits that can no longer be read from the damaged file, and tells you how many and from which day's backup.
 - **One window only.** Starting the app while it is running brings its window to the front. Before, a second copy opened, and of two edits of the same photo the one saved last replaced the other.
 - **Earlier XMP versions** (File › Earlier XMP Versions…, for camera RAW files). The versions that saving an XMP replaces are kept, up to ten per photo; you can apply the settings of one (it can be undone) or save it as a file. No `.bak` files are left in the photo folder any more; those left earlier are taken in the next time that photo's XMP is saved or this window is opened (beyond ten, the older ones stay where they are).
-- **After another program has changed a photo's file, you can choose to apply the earlier edits all the same** (it can be undone; rating, flag and tag do not come back with them). Before, the photo opened unedited, without a word.
+- **After another program has changed a photo's file, you can choose to apply the earlier edits all the same**, and the rating, flag and tag come back with them (it can be undone). A rating given since is not replaced. Before, the photo opened unedited, without a word.
 - **Windows: Huewright's own file window** (File › Use Huewright's Own File Window). Turn it on for a computer on which the app quits by itself when a file is opened or chosen: nothing that other software has put into File Explorer is loaded then.
 
 #### Masks
@@ -52,7 +52,7 @@ A tutorial for the new features, installation and known limitations are in the [
 
 #### Removal and repair
 - **Draw round it to select it.** In AI Removal & Repair, draw a ring round what should go with the brush and release: everything inside is selected, with no need to paint it in. The ends need not quite meet. For something at the photo's edge, draw in from the edge and back to it: the edge counts as part of the ring.
-- **Changing photos no longer interrupts a repair.** While a repair is being computed you can go to another photo or page: it is finished in the background and applied to its photo (it can be undone), and the next photo's preview does not wait for it. If that photo was edited meanwhile, or you opened another folder, and the repair cannot be applied, the photo offers Repair Again on your return.
+- **Changing photos no longer interrupts a repair.** While a repair is being computed you can go to another photo, page or folder: it is finished in the background and applied to its photo (it can be undone), and the next photo's preview does not wait for it. If that photo was edited meanwhile and the repair cannot be applied, the photo offers Repair Again on your return.
 - In Applied regions, **Delete** removes the selected repair. The clone stamp keeps its source after a repair, so you can stamp again.
 
 #### Portrait, beams and blur

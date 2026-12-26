@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from tone_relay import i18n  # noqa: E402
 from tone_relay.color import Color  # noqa: E402
-from tone_relay.edit_state import EditSettings, EditStore, file_signature  # noqa: E402
+from tone_relay.edit_state import CatalogMark, EditSettings, EditStore, file_signature  # noqa: E402
 
 
 class Store(unittest.TestCase):
@@ -36,6 +36,30 @@ class Store(unittest.TestCase):
             found = store.read_changed(paths)
             self.assertEqual({path.name: state.grade.exposure for path, state in found.items()}, {'0.jpg': .1})
             self.assertEqual(store.read_changed(paths[1:]), {})          # only of those that were changed
+
+    def test_so_can_its_rating_flag_and_tag(self):
+        with TemporaryDirectory(ignore_cleanup_errors=True) as name:
+            folder = Path(name).resolve()
+            paths = [folder / f'{index}.jpg' for index in range(4)]
+            for index, path in enumerate(paths):
+                path.write_bytes(b'x' * (index + 5))
+            store = EditStore(folder / 'photo-edits.sqlite3')
+            kept = {paths[0]: CatalogMark(4, 'sea', 1), paths[1]: CatalogMark(3), paths[2]: CatalogMark(), paths[3]: CatalogMark(flag=-1)}
+            store.save_many([(paths[0], file_signature(paths[0]), 1, EditSettings(grade=Color(exposure=.1)))],
+                            marks=[(path, file_signature(path), 1, mark) for path, mark in kept.items()])
+            self.assertEqual(store.read_marks(paths), kept)
+            self.assertEqual(store.changed, set())
+            for path in paths[:3]:
+                path.write_bytes(b'another file now, ' + path.name.encode())
+            # (0: edits and marks; 1: only rated, which came up without its rating and without a word; 2: nothing said)
+            self.assertEqual((store.read_many(paths), store.read_marks(paths)), ({}, {paths[3]: kept[paths[3]]}))
+            self.assertEqual(store.changed, {str(paths[0]), str(paths[1])})
+            self.assertEqual(store.read_changed_marks(paths), {path: kept[path] for path in paths[:2]})
+            # settings stored for the file as it is now are not "earlier" ones, only the rating is
+            store.save_many([(paths[0], file_signature(paths[0]), 2, EditSettings(grade=Color(exposure=.7)))])
+            store.read_marks(paths)
+            self.assertEqual((store.read_changed(paths), store.read_changed_marks(paths)),
+                             ({}, {path: kept[path] for path in paths[:2]}))
 
 
 class Window(unittest.TestCase):
@@ -69,10 +93,14 @@ class Window(unittest.TestCase):
             self.paths.append(path)
 
     def open(self):
+        return self.open_with(lambda text: self.asked.append(text) or self.answer)
+
+    def open_with(self, ask):
         from tone_relay.desktop import MainWindow
         window = MainWindow(settings=QSettings(str(self.folder / 'p.ini'), QSettings.Format.IniFormat), data_dir=self.folder)
         window._alert = lambda title, error: self.alerts.append((title, error))
-        window._ask_changed = lambda text: self.asked.append(text) or self.answer
+        window._ask_changed = ask
+        self.window = window                    # (the question can come before this returns)
         window._ask_moved = lambda found, doubt: self.moved.append(('ask', len(found))) or False
         window._tell_unsure = lambda count: self.moved.append(('unsure', count))
         window.show()
@@ -131,6 +159,42 @@ class Window(unittest.TestCase):
         for _ in range(20):
             self.app.processEvents()
         self.assertEqual(self.asked, [])
+        self.close(window)
+
+    def test_rating_flag_and_tag_come_back_with_them_but_not_over_a_newer_one(self):
+        window = self.open()
+        marks = CatalogMark(5, 'sea', 1), CatalogMark(4), CatalogMark(2)
+        window._change_photo('曝光', grade=replace(window.photos[0].grade, exposure=.5))      # 0 edited and rated,
+        for shot, mark in zip(window.photos, marks):                                         # 1 and 2 only rated
+            shot.catalog_mark = mark
+        window._marks_changed(window.photos)
+        self.wait(lambda: not window.pending_marks and not window.jobs, 'saved')
+        self.close(window)
+        for index in range(3):
+            Image.fromarray(np.full((96 + 8 * index, 160, 3), 200 + index, np.uint8)).save(self.paths[index])
+        newer = CatalogMark(1)
+
+        def rated_since(text):                  # photo 2 is given a rating before the question is answered
+            self.asked.append(text)
+            self.window.photos[2].catalog_mark = newer
+            return True
+        self.answer = False
+        window = self.open_with(rated_since)
+        self.wait(lambda: self.asked and window.photos[0].grade.exposure == .5, 'applied')
+        self.assertIn('有 3 張照片', self.asked[0])
+        self.assertIn('評分、旗標和標籤', self.asked[0])
+        self.assertEqual([shot.catalog_mark for shot in window.photos], [marks[0], marks[1], newer])
+        self.assertIn('5', window.photos[0].entry.text())                # (the list shows it)
+        window._undo()
+        self.assertEqual([shot.catalog_mark for shot in window.photos], [CatalogMark(), CatalogMark(), newer])
+        window._redo()
+        self.close(window)
+        found = EditStore(self.folder / 'photo-edits.sqlite3')
+        self.assertEqual({path.name: mark for path, mark in found.read_marks(self.paths).items()},
+                         {'photo0.jpg': marks[0], 'photo1.jpg': marks[1]})      # (2 was not stored by this test)
+        self.asked.clear()
+        window = self.open()
+        self.assertEqual([shot.catalog_mark for shot in window.photos[:2]], list(marks[:2]))
         self.close(window)
 
     def test_not_applied_the_record_stays_and_is_asked_about_at_the_next_start(self):

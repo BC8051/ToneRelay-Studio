@@ -761,7 +761,8 @@ class EditStore:
 
     def read_changed(self, paths, wait=5.):
         """The settings stored for photos whose file was changed since (`changed`), whatever the file is now: for
-        the user who wants them all the same (3.0). Those that cannot be read are left out."""
+        the user who wants them all the same (3.0). Those that cannot be read are left out, and those stored for the
+        file as it is (the photo shows them already; only its rating is of before)."""
         keys = {_key(path): path for path in paths}
         names = tuple(name for name in keys if name in self.changed)
 
@@ -769,10 +770,11 @@ class EditStore:
             found = {}
             for start in range(0, len(names), 400):
                 group = names[start:start + 400]
-                for name, payload in db.execute(
-                        f'SELECT path, state FROM edits WHERE path IN ({",".join("?" for _ in group)})', group):
+                for name, size, modified, payload in db.execute(
+                        f'SELECT path, size, modified, state FROM edits WHERE path IN ({",".join("?" for _ in group)})', group):
                     try:
-                        found[keys[name]] = decode_state(payload)
+                        if not same_file((size, modified), file_signature(keys[name])):
+                            found[keys[name]] = decode_state(payload)
                     except Exception:       # noqa: BLE001 - as in _read_many
                         continue
             return found
@@ -781,7 +783,22 @@ class EditStore:
     def read_marks(self, paths, wait=5.):
         return self._run(lambda db: self._read_marks(db, paths), wait)
 
-    def _read_marks(self, db, paths):
+    def read_changed_marks(self, paths, wait=5.):
+        """Rating, tag and flag stored for photos whose file was changed since, as read_changed for the settings."""
+        paths = [path for path in paths if _key(path) in self.changed]
+        return self._run(lambda db: self._read_marks(db, paths, changed=True), wait) if paths else {}
+
+    def _read_marks(self, db, paths, changed=False):
+        """A mark stored for an earlier state of the file is left out, and the photo noted in `changed`, unless
+        `changed` asks for those. (3.0: a photo that was only rated came up without its rating and without a word
+        once another program had written a keyword into it. Lightroom keeps what was picked.)"""
+        def counts(name, path, stored, says_something):
+            if same_file(stored, file_signature(path)):
+                return True
+            if says_something:
+                self.changed.add(name)
+            return changed
+
         keys = {_key(path): path for path in paths}
         loaded = {}
         names = tuple(keys)
@@ -792,7 +809,8 @@ class EditStore:
                     f'SELECT path, size, modified, rating, tag FROM photo_marks WHERE path IN ({placeholders})', group):
                 path = keys[name]
                 try:
-                    if same_file((size, modified), file_signature(path)) and 0 <= rating <= 5 and isinstance(tag, str):
+                    if (0 <= rating <= 5 and isinstance(tag, str)
+                            and counts(name, path, (size, modified), bool(rating or tag))):
                         loaded[path] = CatalogMark(rating, tag[:80])
                 except (OSError, TypeError):
                     continue
@@ -800,7 +818,7 @@ class EditStore:
                     f'SELECT path, size, modified, flag FROM photo_flags WHERE path IN ({placeholders})', group):
                 path = keys[name]
                 try:
-                    if same_file((size, modified), file_signature(path)) and flag in (-1, 1):
+                    if flag in (-1, 1) and counts(name, path, (size, modified), True):
                         loaded[path] = replace(loaded.get(path, CatalogMark()), flag=flag)
                 except (OSError, TypeError):
                     continue

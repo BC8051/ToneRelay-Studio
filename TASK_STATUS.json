@@ -1912,7 +1912,8 @@
       "xmp_history.py (xmp-history.sqlite3 in the data folder, ten versions a photo, .bak files taken in), adobe.save_raw_sidecar(history=), File › 較早的 XMP 版本…: apply a version's settings (undoable) or save it as a file",
       "last check before the release by three workers (N the day's new code, P packages and upgrade, D texts): catalog repair no longer puts back what was taken out since the copy; a catalog of 0 bytes is refilled; copies made while the clock was ahead do not push new ones out; one window: PySide6's QLockFile.getLockInfo() is (pid, host, program), so the first window was never allowed to the front on Windows (the four failures of run 51942232498); closing and starting programs are waited for; reset stops a repair that still runs; Delete twice on a region never reaches the photo; settings of an .xmp go to the photo that was asked about",
       "Mac native cores carry @rpath names, not the build folder (checked on a hosted Mac, run 51968259570): a package built on the owner's Mac would have shown his account name",
-      "upgrades with filled folders: 2.4.0 and two 2.8.0 builds -> 3.0.0 twice -> back: nothing lost, nothing asked (Linux)"
+      "upgrades with filled folders: 2.4.0 and two 2.8.0 builds -> 3.0.0 twice -> back: nothing lost, nothing asked (Linux)",
+      "owner 12-26 23:50 (decide by photographers' habits): rating, flag and tag come back with the earlier edits of a file another program changed, also for photos that were only rated, never over a newer one (EditStore.read_changed_marks); a repair is applied to its photo also after a change of folder or behind a filter, not to a deleted photo"
     ],
     "open": [
       "moved photos: a fuzz of renames still fails 16 of 100 seeds in extreme patterns (a name used by several photos in turn); the mark would have to be kept by photo, not by path",
@@ -1923,8 +1924,6 @@
       "the photo's edge does not close a ring on a photo that is straightened but not cropped (known limits)",
       "own file window, single window and AllowSetForegroundWindow: not tried on a physical Windows computer (tests on the hosted runner only)",
       "xmp-history.sqlite3 has no cap on its total size (ten versions a photo)",
-      "earlier edits applied to a photo another program changed: rating, flag and tag do not come back (said in the notes)",
-      "a repair that ends after a change of folder is offered again, not applied (said in the notes)",
       "an .xmp dated in the future is asked about at every start until then; earlier XMP versions do not follow a renamed photo",
       "links with an account id of a private chat are still in main, in the 2.4.0 source and in the history (replaced in the tree for 3.0.0)"
     ],
