@@ -3190,8 +3190,8 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
         program has started."""
         if self.catalog is None or self.closing or self.closed:
             return
-        catalog = self.catalog
-        self._job(lambda report: catalog.backup(), lambda made, error: None, busy=False, pool=self.save_pool)
+        catalog, stop = self.catalog, self.close_stop.is_set
+        self._job(lambda report: catalog.backup(stop=stop), lambda made, error: None, busy=False, pool=self.save_pool)
 
     # Photos and folders can be dropped anywhere on the window. Only the picture itself took them before 2.8.1: in
     # the grid, where a folder opens, and on the photo strip nothing happened.
@@ -3779,6 +3779,9 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
         if not selected or self.batch_job is not None or self.export_job is not None:
             return
         self._let_go()
+        self.removal.stop_for(selected)
+        if self.current in selected:
+            self._stop_spot()
         self._commit_crop()                 # (an open crop is kept first: closed after the reset it came back)
         defaults = EditSettings().changes()
         changes = []
@@ -4074,7 +4077,11 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
             return
         for shot in shots:
             if shot.signature is not None:
-                self.pending_saves[shot.path] = (shot.path, shot.signature, time_ns(), EditSettings.from_edit(shot))
+                moment = time_ns()
+                self.pending_saves[shot.path] = (shot.path, shot.signature, moment, EditSettings.from_edit(shot))
+                # (An .xmp saved before this change is not a later one: a photo that was pasted to, its .xmp saved,
+                # and pasted to again before it was ever opened was asked about as if from another computer.)
+                self.catalog.saved_at[shot.path] = moment
         if self.pending_saves:
             self._save_soon()
 
@@ -4522,10 +4529,19 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
         if outside is None or outside.says_the_same(EditSettings.from_edit(shot)):
             return
         if self._ask_sidecar(shot):
-            if self._change_photo('讀取 XMP 的設定', **outside.changes()):
+            # (Another photo can be shown by now: a folder that was still being read is there. It got the settings.)
+            self._let_go()
+            self._commit_crop()
+            self._invalidate_match(shot)
+            change = PhotoChange.apply(shot, **outside.changes())
+            if change is not None:
+                self._record_edit('讀取 XMP 的設定', (change,))
                 self._sync()
-                if shot.photo is not None:
-                    self._queue_preview(1)
+                if self.current is shot:
+                    if shot.portrait != Retouch():
+                        self._request_detection()
+                    if shot.photo is not None:
+                        self._queue_preview(1)
                 self._message('已改用 XMP 的設定，可復原。')
         else:
             self._mark_saved([shot])            # stored again, now: this .xmp is not asked about a second time
@@ -8011,11 +8027,14 @@ def main():
     one = None
     if not check_dir:
         # 3.0: a second start brings the window of the first to the front and ends (one_window.py).
-        one = one_window.OneWindow(one_window.folder(), app)
-        if not one.first():
-            if one.tell([argument for argument in sys.argv[1:] if not argument.startswith('-')]):
+        try:
+            one = one_window.OneWindow(one_window.folder(), app)
+            if not one.first() and one.tell([os.path.abspath(argument) for argument in sys.argv[1:]
+                                             if not argument.startswith('-')]):
                 sys.exit(0)
-            one = None                      # (the one that runs does not answer: this start goes on)
+        except OSError as error:            # (a data folder that cannot be made: the window says so itself)
+            logging.warning('No guard against a second window: %r', error)
+            one = None
     if check_dir:
         probe = Path(check_dir)
         settings = QSettings(str(probe / 'launch.ini'), QSettings.Format.IniFormat)
@@ -8024,7 +8043,7 @@ def main():
         window = MainWindow()
     window.show()
     if one is not None:
-        one.receive(lambda paths: one_window.come_forward(window, paths))
+        one.receive(lambda paths: one_window.come_forward(window, paths), lambda: window.closing or window.closed)
     if check_dir:
         QTimer.singleShot(100, window.close)
     elif '--demo' in sys.argv:
@@ -8035,7 +8054,7 @@ def main():
                           else window._check_models())
         QTimer.singleShot(8000, window._backup_catalog)
     result = app.exec()
-    if one is not None:
+    if one is not None and not window.jobs:         # (with work left, _leave still saves: the place is kept to the end)
         one.release()
     if check_dir and result == 0 and window.catalog is not None and not window.isVisible() and not window.jobs:
         receipt = probe / 'startup-ok.pending'

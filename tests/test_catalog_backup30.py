@@ -1,6 +1,8 @@
 """3.0 (owner, 2026-12-26): a copy of the catalog a day, five kept, and a damaged catalog gets back from the newest
 copy what it has lost. Every edit is in one file; a record on a damaged page was gone for good (the repair of 2.8.1
 keeps what can still be read)."""
+from contextlib import closing
+from datetime import date
 import os
 from pathlib import Path
 import sqlite3
@@ -107,6 +109,86 @@ class Copies(unittest.TestCase):
         self.file.write_bytes(b'junk' * 3000)
         store = EditStore(self.file)
         self.assertEqual((self.values(store), store.refilled), ({'000.jpg': .5}, (older, 1)))
+
+    def damage(self, *tables):
+        """The catalog as it is, with the first page of these tables written over."""
+        with closing(sqlite3.connect(self.file)) as db:
+            size, = db.execute('PRAGMA page_size').fetchone()
+            pages = [db.execute('SELECT rootpage FROM sqlite_master WHERE name = ?', (table,)).fetchone()[0]
+                     for table in tables]
+        data = bytearray(self.file.read_bytes())
+        for page in pages:
+            data[(page - 1) * size:page * size] = b'\xff' * size
+        self.file.write_bytes(bytes(data))
+
+    def test_what_was_taken_out_since_the_copy_stays_out(self):
+        """A deleted photo the user has taken back, and earlier edits that were not brought over after all: the
+        damaged catalog still gave both tables whole, and the copy put the photo among the deleted ones again."""
+        store = EditStore(self.file)
+        store.save_many([self.record(index, .1) for index in range(3)])
+        store.set_deleted(self.paths[:2], 5)
+        store.note_moved({self.paths[2]: self.folder / 'new.jpg'})
+        copy = store.backup('2026-12-01')
+        store.set_deleted(self.paths[:1], None)
+        store.forget_moved({self.paths[2]: self.folder / 'new.jpg'})
+        self.damage('edits')
+        store = EditStore(self.file)
+        self.assertEqual(self.values(store), {f'{index:03d}.jpg': .1 for index in range(3)})
+        self.assertEqual((store.recovered[1], store.refilled), (0, (copy, 3)))
+        self.assertEqual(set(store.deleted()), {self.paths[1]})
+        with closing(sqlite3.connect(self.file)) as db:
+            self.assertEqual(db.execute('SELECT * FROM moved_photos').fetchall(), [])
+
+    def test_a_table_that_is_lost_comes_from_the_newest_copy_alone(self):
+        store = EditStore(self.file)
+        store.save_many([self.record(0, .1)])
+        store.set_deleted(self.paths[:1], 5)
+        store.backup('2026-12-01')
+        store.set_deleted(self.paths[:1], None)
+        store.backup('2026-12-02')
+        self.damage('deleted_photos')
+        self.assertEqual(EditStore(self.file).deleted(), {})
+
+    def test_copies_of_a_clock_that_was_ahead_do_not_push_the_new_ones_out(self):
+        store = EditStore(self.file)
+        store.save_many([self.record(0, .5)])
+        for day in range(1, 6):
+            store.backup(f'{date.today().year + 3}-05-0{day}')
+        today = date.today().isoformat()
+        made = store.backup()
+        self.assertEqual((made.name[12:22], made.is_file()), (today, True))
+        self.assertEqual((store.backups()[0], len(store.backups())), (made, 5))
+
+    def test_a_copy_does_not_hold_the_catalog_and_ends_with_the_program(self):
+        store = EditStore(self.file)
+        store.save_many([self.record(0, .5)])
+        with closing(sqlite3.connect(self.file)) as db, db:
+            db.executemany('INSERT INTO unread_edits VALUES (?, 1, 1, 1, ?)', ((str(i), b'x' * 2**20) for i in range(20)))
+        steps, waited = [], []
+
+        def stop():                                                     # (asked between two steps)
+            steps.append(1)
+            if len(steps) == 2:
+                began = monotonic()
+                store.set_deleted(self.paths[:1], 5, .5)                # the interface thread writes meanwhile
+                waited.append(monotonic() - began)
+            return False
+        made = store.backup('2026-12-01', stop=stop)
+        self.assertEqual((len(waited), set(EditStore(made).deleted())), (1, {self.paths[0]}))
+        left = store.backup_folder / '.photo-edits-2026-11-01.sqlite3.1.part'       # of a program that was ended
+        left.write_bytes(b'x')
+        os.utime(left, (1e9, 1e9))
+        steps.clear()
+        self.assertIsNone(store.backup('2026-12-02', stop=lambda: len(steps) > 1 or steps.append(1)))
+        self.assertEqual([path.name for path in store.backup_folder.iterdir()], [made.name])
+
+    def test_a_catalog_that_was_cut_to_nothing_gets_its_edits_back(self):
+        store = EditStore(self.file)
+        store.save_many([self.record(0, .5)])
+        copy = store.backup('2026-12-01')
+        self.file.write_bytes(b'')
+        store = EditStore(self.file)
+        self.assertEqual((self.values(store), store.refilled), ({'000.jpg': .5}, (copy, 1)))
 
     def test_without_a_copy_the_repair_is_what_it_was(self):
         store = EditStore(self.file)

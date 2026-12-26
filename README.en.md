@@ -179,7 +179,7 @@ For a different scene, keep the default Cross-scene · Preserve Scene Colors. It
 1. Click **Remove** on the right edge, open the Objects tab and use AI repair brush · LaMa. For people you can also use Detect people on the People tab.
 2. Paint over the object, or **draw a ring** round it: when you release, everything inside is selected, and the ends need not quite meet. If the object touches the photo's edge, draw in from the edge and back to it.
 3. If too much is selected, tick Subtract and paint it away. To start again, click Clear selection.
-4. Click Apply repair (Confirm removal on the People tab). You can go to another photo while it is computed: it is finished in the background and applied to its own photo. If that photo was edited meanwhile and the repair cannot be applied, go back to it and click Repair Again.
+4. Click Apply repair (Confirm removal on the People tab). You can go to another photo while it is computed: it is finished in the background and applied to its own photo. If that photo was edited meanwhile, or you opened another folder, and the repair cannot be applied, go back to it and click Repair Again.
 5. To take a repair away, first choose it in the Applied regions list, then press **Delete** (or click Delete region). Regenerate computes it again. If you have not chosen it in the list, Delete deletes the photo.
 
 > A repair that is still being computed when you quit is not kept. After repairing a large area with Spots & dust · Heal, check it at 100%.

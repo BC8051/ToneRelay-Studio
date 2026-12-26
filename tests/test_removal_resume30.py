@@ -166,6 +166,38 @@ class ThePanel(Base):
         self.show(0)
         self.assertTrue(p.resume.isHidden())
 
+    def test_a_photo_put_back_to_how_it_came_gets_no_repair_afterwards(self):
+        w, p = self.w, self.p
+        _, _, first, _, _ = self.ask()
+        w._reset_selected_photos()
+        self.assertTrue(first.is_set() and not p.repairing)
+        self.settle()
+        _, _, second, _, _ = self.ask()
+        self.show(1)
+        w.list.setCurrentRow(1)
+        _, _, other, _, _ = self.ask()
+        w._selected_photos = lambda: [w.photos[0]]                  # (chosen in the strip, another one is shown)
+        w._reset_selected_photos()
+        self.assertTrue(second.is_set() and not other.is_set() and p.repairing and not p.detached)
+
+    def test_delete_pressed_twice_does_not_turn_to_the_photo(self):
+        """The regions that are left are worked out again, and until that is done the second Delete asked whether to
+        delete the photo (with "delete" as the default), or deleted it at once where the question is switched off."""
+        w, p = self.w, self.p
+        for _ in range(2):
+            _, strokes, _, completed, _ = self.ask()
+            w.current.strokes = strokes
+            completed(None)
+        w._delete_photos = lambda: self.fail('the photo')
+        p.history.setCurrentIndex(0)
+        p.picked = True
+        count = len(self.requests)
+        w._delete_pressed()
+        self.assertTrue(p.repairing)
+        w._delete_pressed()
+        self.assertEqual(len(self.requests), count + 1)
+        self.assertEqual(len(self.requests[-1][1]), 1)
+
     def test_a_closing_window_stops_them_all(self):
         p = self.p
         _, _, first, _, _ = self.ask()

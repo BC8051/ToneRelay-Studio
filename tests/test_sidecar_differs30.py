@@ -43,6 +43,19 @@ class Sidecar(unittest.TestCase):
         self.assertIsNone(adobe.later_sidecar_settings(self.folder / 'none.RAF', 0))
         self.assertIsNone(adobe.later_sidecar_settings(self.folder / 'a.jpg', 0))
 
+    def test_our_own_values_come_back_as_they_were(self):
+        """The packet has them a second time in Camera Raw's steps: a finer one was read as a change made elsewhere."""
+        plain = edited()
+        for grade in (replace(plain.grade, contrast=.123456, exposure=1 / 3),
+                      replace(plain.grade, curves=replace(plain.grade.curves,
+                                                          rgb=((0., 0.), (.2512, .3), (.2520, .31), (1., 1.))))):
+            state = replace(plain, grade=grade)
+            adobe.save_raw_sidecar(self.raw, state)
+            self.assertTrue(state.says_the_same(adobe.later_sidecar_settings(self.raw, 0)))
+        sidecar = self.folder / 'DSCF0001.xmp'              # what another program changes there still counts
+        sidecar.write_bytes(sidecar.read_bytes().replace(b'Exposure2012="0.4"', b'Exposure2012="0.8"'))
+        self.assertEqual(adobe.later_sidecar_settings(self.raw, 0).grade.exposure, .8)
+
     def test_an_xmp_of_another_program_is_not_taken_for_ours(self):
         (self.folder / 'DSCF0001.xmp').write_text(
             '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
@@ -126,6 +139,34 @@ class Window(unittest.TestCase):
         w._tell_sidecar(shot)                                       # once: nothing is asked a second time
         self.assertEqual(self.asked, ['a.jpg'])
 
+    def test_the_photo_that_was_asked_about_gets_the_settings(self):
+        """While the question is open a folder that was still being read arrives, and another photo is shown."""
+        w, shot = self.w, self.w.current
+        Image.fromarray(np.full((200, 300, 3), 99, np.uint8)).save(self.folder / 'b.jpg')
+        outside = edited(exposure=.7)
+        w.sidecar_differs[shot] = outside
+
+        def ask(window, asked):
+            w.add_files([str(self.folder / 'b.jpg')])
+            self.wait(lambda: w.current is not None and w.current is not shot, 'another photo is shown')
+            return True
+        with patch.object(type(w), '_ask_sidecar', ask):
+            w._tell_sidecar(shot)
+        self.settled()
+        other = w.current
+        self.assertTrue(outside.says_the_same(EditSettings.from_edit(shot)))
+        self.assertTrue(EditSettings().says_the_same(replace(EditSettings.from_edit(other), raw=EditSettings().raw)))
+        w._undo()
+        self.settled()
+        self.assertFalse(outside.says_the_same(EditSettings.from_edit(shot)))
+
+    def test_a_portrait_from_the_xmp_is_looked_for_in_the_photo(self):
+        w, shot = self.w, self.w.current
+        w.sidecar_differs[shot] = replace(edited(), portrait=replace(EditSettings().portrait, smooth=.4))
+        with patch.object(w, '_request_detection') as looked:
+            w._tell_sidecar(shot)
+        looked.assert_called()
+
     def test_kept_as_it_is_here_the_photo_is_stored_again(self):
         w, shot = self.w, self.w.current
         here = EditSettings.from_edit(shot)
@@ -136,6 +177,16 @@ class Window(unittest.TestCase):
         self.assertEqual(self.asked, ['a.jpg'])
         self.assertTrue(here.says_the_same(EditSettings.from_edit(shot)))
         self.assertIn(shot.path, w.pending_saves)                   # (later than the .xmp: not asked at the next start)
+
+    def test_an_xmp_saved_here_before_the_last_change_is_not_a_later_one(self):
+        """Pasted to, its .xmp saved, pasted to again, and only then opened: asked about as from another computer."""
+        w = self.w
+        shot = w.current
+        w.catalog.saved_at[shot.path] = 1                           # (what the folder was read with)
+        before = time_ns()
+        w._mark_saved([shot])
+        self.assertGreaterEqual(w.catalog.saved_at[shot.path], before)
+        self.assertEqual(w.catalog.saved_at[shot.path], w.pending_saves[shot.path][2])
 
     def test_nothing_is_asked_when_both_say_the_same_or_the_photo_is_not_shown(self):
         w, shot = self.w, self.w.current
