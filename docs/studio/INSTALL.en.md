@@ -1,12 +1,61 @@
-# Studio preview installation and rollback
+# Installing, upgrading and going back
 
 [繁體中文](INSTALL.zh-TW.md) · [简体中文](INSTALL.zh-CN.md) · **English**
 
 ## Huewright Studio 3.0.0 · Build 30000 (formerly ToneRelay)
 
-Download the ZIP for your computer from [Releases](https://github.com/BC8051/Huewright-Studio/releases/latest): `Huewright_3.0.0_Mac_AppleSilicon.zip`, `Huewright_3.0.0_Mac_Intel.zip` or `Huewright_3.0.0_Windows_x64.zip`. Quit the old version and back up your catalog, settings, presets, XMP files and models. Extract the ZIP to a new folder and open `Huewright.app` or `Huewright.exe`. Leave the old `ToneRelay.app` or folder in place. Both use the same edit catalog and settings, so run one at a time.
+What is new, fixed and changed, and a tutorial for the new features: [3.0.0 release notes](RELEASE-3.0.0.en.md).
 
-The Mac app has an ad-hoc signature and is not notarized by Apple. If macOS blocks the first launch, open System Settings › Privacy & Security and click Open Anyway. Versions from before the rename are not notified of this update. To roll back, quit 3.0, open the old version and restore the backup. See the [3.0.0 release notes](RELEASE-3.0.0.en.md) for what is new, fixed and changed. The sections below keep the file names of their releases.
+### Download and open
+
+Download the ZIP for your computer from [Releases](https://github.com/BC8051/Huewright-Studio/releases/latest). Each ZIP is the complete program and works offline once extracted.
+
+| Computer | File | How to open |
+| --- | --- | --- |
+| Mac with Apple silicon (M series, macOS 13 or later) | `Huewright_3.0.0_Mac_AppleSilicon.zip` | Extract, then open `Huewright.app` |
+| Mac with Intel (macOS 14 or later) | `Huewright_3.0.0_Mac_Intel.zip` | Extract, then open `Huewright.app` |
+| Windows 10/11 (64-bit) | `Huewright_3.0.0_Windows_x64.zip` | Extract the whole folder, then open `Huewright.exe` |
+
+- **macOS blocks the first launch**: the Mac app has an ad-hoc signature and is not notarized by Apple. Open System Settings › Privacy & Security, check that the app is Huewright, and click Open Anyway.
+- **Windows blocks the first launch**: the Windows app is not code-signed. If "Windows protected your PC" appears, click More info and then Run anyway.
+
+### Upgrading from 2.4.0 or earlier
+
+1. Quit the old version. Back up its folder (see the table below) and the XMP files beside your photos.
+2. Extract the ZIP to a new folder. Do not overwrite the old `ToneRelay.app` or folder.
+3. Open Huewright. At the first start it copies the edits, settings, presets and models of the old version to its own folder; the old folder stays as it is. If they cannot be copied because the disk is full, it uses the old folder this time and tries again at the next start.
+4. From then on, use the new version only. The copy is made once: edits made in the old version do not appear in 3.0.
+
+Versions from before the rename are not notified of this update. Download it manually.
+
+### Where the data is
+
+| Computer | Folder of 3.0 | Folder of 2.4 and earlier |
+| --- | --- | --- |
+| Mac | `~/Library/Application Support/Huewright/Data` | `~/Library/Application Support/ToneRelay/拾色 RAW · ToneRelay` |
+| Windows | `%LOCALAPPDATA%\Huewright\Data` | `%LOCALAPPDATA%\ToneRelay\拾色 RAW · ToneRelay` |
+
+- `photo-edits.sqlite3`: the edit catalog, that is the edits, rating, flag and tag of every photo.
+- `catalog-backups`: the daily backups of the edit catalog. The five newest are kept, with the date in their names.
+- `xmp-history.sqlite3`: the earlier XMP versions.
+- `models`: downloaded models.
+
+Your original photos are not in this folder, and the app never rewrites them.
+
+### Restoring the edit catalog from a backup
+
+If the catalog is damaged, the app uses the backups by itself. To go back to a certain day by hand:
+
+1. Quit Huewright.
+2. Move `photo-edits.sqlite3` out of the `Data` folder, together with any file whose name begins with it (such as `photo-edits.sqlite3-journal`).
+3. Copy that day's file from `catalog-backups` to `Data` and rename it `photo-edits.sqlite3`.
+4. Open Huewright. Edits made after that day are not in it.
+
+### Going back to the old version
+
+Quit 3.0 and open the old version: your edits from before the upgrade are still in its own folder. Restore XMP files that 3.0 has rewritten from your backup. The data of 3.0 stays in its own folder and can be used again later.
+
+The sections below are the instructions of earlier versions. Their file names and steps apply to those versions only.
 
 ## ToneRelay Studio 2.3.1 · Build 20301
 

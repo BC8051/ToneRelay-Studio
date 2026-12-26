@@ -1,12 +1,61 @@
-# Studio 测试版安装与回滚
+# 安装、升级与回退
 
 [繁體中文](INSTALL.zh-TW.md) · **简体中文** · [English](INSTALL.en.md)
 
 ## Huewright Studio 3.0.0 · Build 30000（原名 ToneRelay）
 
-到 [Releases](https://github.com/BC8051/Huewright-Studio/releases/latest) 下载与电脑相符的 ZIP：`Huewright_3.0.0_Mac_AppleSilicon.zip`、`Huewright_3.0.0_Mac_Intel.zip` 或 `Huewright_3.0.0_Windows_x64.zip`。关闭旧版并备份照片目录、设置、预设、XMP 与模型，再把 ZIP 解压到新文件夹，打开 `Huewright.app` 或 `Huewright.exe`。不要覆盖旧的 `ToneRelay.app` 或文件夹；两者共用同一份编辑目录与设置，请一次只开一个。
+新增、修复、改动与新功能的教程见 [3.0.0 版本说明](RELEASE-3.0.0.zh-CN.md)。
 
-Mac 版采用 ad-hoc 签名，未经 Apple 公证；第一次打开若被拦下，请到「系统设置 › 隐私与安全性」点「仍要打开」。改名前的旧版收不到这次的更新通知。要回退时，关闭 3.0、打开旧版并还原升级前的备份。新增、修复与改动见 [3.0.0 版本说明](RELEASE-3.0.0.zh-CN.md)。下方旧版段落保留当时的文件名。
+### 下载与打开
+
+到 [Releases](https://github.com/BC8051/Huewright-Studio/releases/latest) 下载与电脑相符的 ZIP。每个 ZIP 都是完整程序，解压后即可离线使用。
+
+| 电脑 | 下载文件 | 打开方式 |
+| --- | --- | --- |
+| Mac（M 系列 Apple 芯片，macOS 13 以上） | `Huewright_3.0.0_Mac_AppleSilicon.zip` | 解压后打开 `Huewright.app` |
+| Mac（Intel，macOS 14 以上） | `Huewright_3.0.0_Mac_Intel.zip` | 解压后打开 `Huewright.app` |
+| Windows 10／11（64 位） | `Huewright_3.0.0_Windows_x64.zip` | 整个文件夹解压后打开 `Huewright.exe` |
+
+- **Mac 第一次打开被拦下**：Mac 版采用 ad-hoc 签名，没有经过 Apple 公证。请到“系统设置 › 隐私与安全性”，确认名称是 Huewright 后点“仍要打开”。
+- **Windows 第一次打开被拦下**：Windows 版没有代码签名。若出现“Windows 已保护你的电脑”，点“更多信息”，再点“仍要运行”。
+
+### 从 2.4.0 或更早的版本升级
+
+1. 关闭旧版，备份旧版的文件夹（位置见下表）和照片旁边的 XMP。
+2. 把 ZIP 解压到新的文件夹，不要覆盖旧的 `ToneRelay.app` 或文件夹。
+3. 打开 Huewright。第一次打开时，它会把旧版的编辑、设置、预设与模型复制到自己的文件夹；旧文件夹保留不动。磁盘空间不够而无法复制时，这次会先用旧文件夹，下次打开再试。
+4. 之后请只用新版。复制只做一次，在旧版做的编辑不会出现在 3.0。
+
+改名前的旧版收不到这次的更新通知，需要手动下载。
+
+### 数据放在哪里
+
+| 电脑 | 3.0 的文件夹 | 2.4 以前的文件夹 |
+| --- | --- | --- |
+| Mac | `~/Library/Application Support/Huewright/Data` | `~/Library/Application Support/ToneRelay/拾色 RAW · ToneRelay` |
+| Windows | `%LOCALAPPDATA%\Huewright\Data` | `%LOCALAPPDATA%\ToneRelay\拾色 RAW · ToneRelay` |
+
+- `photo-edits.sqlite3`：编辑目录，也就是每张照片的编辑、评分、旗标与标签。
+- `catalog-backups`：编辑目录的每日备份，保留最近 5 份，文件名有日期。
+- `xmp-history.sqlite3`：较早的 XMP 版本。
+- `models`：下载的模型。
+
+原始照片不在这里，程序也不会改写它们。
+
+### 用备份还原编辑目录
+
+目录损坏时，程序会自动用备份补回来，不用动手。想自己回到某一天，请这样做：
+
+1. 关闭 Huewright。
+2. 把 `Data` 里的 `photo-edits.sqlite3` 移到别的地方。有名称开头相同的文件（例如 `photo-edits.sqlite3-journal`）也一起移走。
+3. 从 `catalog-backups` 复制那一天的文件到 `Data`，改名为 `photo-edits.sqlite3`。
+4. 打开 Huewright。那一天之后的编辑不会在里面。
+
+### 回到旧版
+
+关闭 3.0，打开原本的旧版：升级前的编辑还在它自己的文件夹里。3.0 改写过的 XMP，请用升级前的备份还原。3.0 的数据留在自己的文件夹，之后还能再用。
+
+以下是各旧版当时的说明，文件名与做法只适用于该版本。
 
 ## ToneRelay Studio 2.3.1 · Build 20301
 
