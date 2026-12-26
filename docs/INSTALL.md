@@ -2,7 +2,7 @@
 
 ## macOS
 
-Apple Silicon 版最低 macOS 13，Intel 版最低 macOS 14。解壓縮 ZIP，將 `Huewright.app` 拖到「應用程式」。可先把 1.8.1 改名為 `ToneRelay 1.8.1.app` 以保留回滾版本。兩個版本共用本機編輯目錄，請一次開啟一個版本。
+Apple Silicon 版最低 macOS 13，Intel 版最低 macOS 14。解壓縮 ZIP，將 `Huewright.app` 拖到「應用程式」。改名前的 `ToneRelay.app` 可以留著，需要時用來回到舊版；3.0 的編輯目錄在自己的資料夾，和舊版分開（見下方）。
 
 測試包採 ad-hoc 簽章。Apple Developer ID 公證需要發布帳戶。若 macOS 顯示開發者無法驗證，在核對原始 ZIP 的 SHA‑256 後，可以依 macOS 的「系統設定 → 隱私權與安全性 → 強制打開」流程開啟。
 
@@ -12,7 +12,7 @@ Apple Silicon 版最低 macOS 13，Intel 版最低 macOS 14。解壓縮 ZIP，�
 
 ## 操作與資料遷移
 
-1. 關閉 Huewright 後備份本機資料目錄。macOS 在 `~/Library/Application Support/Huewright/Data`，Windows 在 `%LOCALAPPDATA%\Huewright\Data`，Linux 在 `~/.local/share/Huewright/Data`。2.4 以前的版本用的是同一處的 `ToneRelay/拾色 RAW · ToneRelay`；2.8 第一次啟動時會複製過來，舊資料夾保留不動。
+1. 關閉 Huewright 後備份本機資料目錄。macOS 在 `~/Library/Application Support/Huewright/Data`，Windows 在 `%LOCALAPPDATA%\Huewright\Data`，Linux 在 `~/.local/share/Huewright/Data`。2.4 以前的版本用的是同一處的 `ToneRelay/拾色 RAW · ToneRelay`；3.0 第一次啟動時會複製過來，舊資料夾保留不動。
 2. 第一次開啟 beta，應能直接讀取原資料夾和原有編輯。舊相片保持 Legacy，畫面上的顯影與負片選項隨每張相片儲存。ZIP 之外可另外保存原 RAW、XMP、LUT 與匯出檔。
 3. 回滾時關閉 beta 並開啟 1.8.1。如要完整回到升級前狀態，先將目前本機資料改名留存，再放回升級前的備份。1.8.1 可讀共用 v1 編輯資料結構，舊版未定義的 beta 選項會被略過。用舊版在同一張照片重存會失去該張的 beta 專屬設定。
 4. 新版「本機 AI 模型中心」可在下載後離線使用模型。離線匯入時從鎖定來源下載同一版的圖形與外部資料檔，放同一資料夾再匯入。完整模型與雜湊見 `tone_relay/model_store.py`。
