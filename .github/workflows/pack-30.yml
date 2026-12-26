@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: huewright-30-pack
+  group: huewright-30-pack-apple
   cancel-in-progress: false
 
 permissions:
@@ -21,10 +21,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15-intel
-            target: Mac_Intel
-          - runner: windows-2022
-            target: Windows_x64
+          - runner: macos-15
+            target: Mac_AppleSilicon
     name: Build and verify downloaded ${{ matrix.target }} 3.0.0
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
