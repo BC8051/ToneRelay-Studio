@@ -3190,8 +3190,8 @@ class MainWindow(LightroomCommands, CropCommands, MovedPhotos, QMainWindow):
         program has started."""
         if self.catalog is None or self.closing or self.closed:
             return
-        catalog = self.catalog
-        self._job(lambda report: catalog.backup(), lambda made, error: None, busy=False, pool=self.save_pool)
+        catalog, stop = self.catalog, self.close_stop.is_set
+        self._job(lambda report: catalog.backup(stop=stop), lambda made, error: None, busy=False, pool=self.save_pool)
 
     # Photos and folders can be dropped anywhere on the window. Only the picture itself took them before 2.8.1: in
     # the grid, where a folder opens, and on the photo strip nothing happened.

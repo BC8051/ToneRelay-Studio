@@ -2,7 +2,7 @@
 from hashlib import sha1
 from base64 import b64decode, b64encode
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
 from dataclasses import asdict, dataclass, fields, replace
 import json
 import math
@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import sqlite3
 from threading import Lock
-from time import sleep, time_ns
+from time import monotonic, sleep, time, time_ns
 from unicodedata import normalize
 import zlib
 
@@ -503,6 +503,7 @@ _TABLES = (('edits', """path TEXT PRIMARY KEY, size INTEGER, modified INTEGER, r
            ('moved_photos', 'path TEXT PRIMARY KEY, became TEXT'))
 _DAMAGED = 11, 26           # SQLITE_CORRUPT, SQLITE_NOTADB
 BACKUPS = 5                 # daily copies of the catalog that are kept
+_COPY_PAGES, _COPY_LIMIT = 1024, 30.       # a copy goes in steps of 4 MB; seconds until it is given up
 
 
 @dataclass(frozen=True)
@@ -533,6 +534,11 @@ class EditStore:
         self.changed = set()            # photos whose file is another one than their stored settings were made for
         self.prepared = False           # the tables are there
         self._repair_lock = Lock()
+        try:
+            if self.location.is_file() and not self.location.stat().st_size and self.backups():
+                self._repair()          # (cut to nothing by the system: for SQLite that is a new catalog, no damage)
+        except (OSError, sqlite3.Error):
+            pass
         try:
             self._run(lambda db: None)
         except sqlite3.OperationalError as error:
@@ -615,21 +621,24 @@ class EditStore:
 
     def _refill(self, db, kept):
         """Into the catalog being made again: every record of the newest daily copy that can be read which the
-        damaged file no longer gave. What was salvaged stays as it is (it is the later state)."""
-        for copy in self.backups():
-            took = False
-            for name, _ in _TABLES:
+        damaged file no longer gave. What was salvaged stays as it is (it is the later state).
+
+        A table the damaged file still gave whole gets nothing: what the copy has more there was taken out since.
+        (A photo the user had taken back out of the deleted ones was among them again, gone from its folder.)"""
+        lost = [name for name, _ in _TABLES if not self._whole(self.location, name)]
+        for copy in self.backups() if lost else ():
+            if all(next(self._salvage(copy, name), None) is None for name, _ in _TABLES):
+                continue
+            for name in lost:
                 for row in self._salvage(copy, name):
-                    took = True
                     try:
                         db.execute(f'INSERT OR IGNORE INTO {name} VALUES ({",".join("?" * len(row))})', row)
                     except sqlite3.OperationalError:
                         raise
                     except sqlite3.Error:
                         continue
-            if took:
-                total, = db.execute('SELECT count(*) FROM edits').fetchone()
-                return (copy, total - kept) if total > kept else None
+            total, = db.execute('SELECT count(*) FROM edits').fetchone()
+            return (copy, total - kept) if total > kept else None
         return None
 
     @property
@@ -637,39 +646,63 @@ class EditStore:
         return self.location.parent / 'catalog-backups'
 
     def backups(self):
-        """The daily copies, newest first."""
+        """The daily copies, newest first. One that is dated after today was made while the clock was ahead: it comes
+        last. (Five of those, and every new copy was the "oldest" and removed as soon as it was made. A day more
+        than today is no error of the clock but a journey.)"""
+        today = (date.today() + timedelta(days=1)).isoformat()
         try:
             return sorted(self.backup_folder.glob(f'{self.location.stem}-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-                                                  f'{self.location.suffix}'), reverse=True)
+                                                  f'{self.location.suffix}'),
+                          key=lambda path: (path.stem[-10:] <= today, path.name), reverse=True)
         except OSError:
             return []
 
-    def backup(self, day=None, keep=BACKUPS):
+    def backup(self, day=None, keep=BACKUPS, stop=lambda: False):
         """Today's copy of the catalog, unless there is one: the file, or None when none was made (there is one, or
         the catalog has nothing in it, or what was copied does not pass SQLite's check: a damaged copy must not push
-        a good one out). The `keep` newest stay. For a worker: SQLite copies page by page beside whoever writes."""
+        a good one out). The `keep` newest stay. For a worker. The catalog is held for the time of a few pages, not
+        for that of the whole copy (hundreds of MB on a slow disk): the interface thread waits for it a second at
+        most, and then says that a photo could not be deleted. `stop()`: the window closes, no copy today."""
         day = day or date.today().isoformat()
         target = self.backup_folder / f'{self.location.stem}-{day}{self.location.suffix}'
         if target.exists() or not self.location.is_file():
             return None
-        target.parent.mkdir(parents=True, exist_ok=True)
         stage = target.with_name(f'.{target.name}.{time_ns()}.part')
+        began = monotonic()
+
+        def step(_status, _remaining, _total):
+            if stop() or monotonic() - began > _COPY_LIMIT:     # (also a catalog that stays locked: SQLite asks on)
+                raise sqlite3.OperationalError('the copy was given up')
+            sleep(.005)
+
         try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            for left in target.parent.glob(f'.{self.location.stem}-*.part*'):   # (the program was ended during a copy)
+                if abs(time() - left.stat().st_mtime) > 86400:
+                    left.unlink(missing_ok=True)
             with closing(sqlite3.connect(self.location.absolute().as_uri() + '?mode=ro', uri=True, timeout=5.)) as source, \
                     closing(sqlite3.connect(stage)) as copy:
                 if not any(source.execute(f'SELECT 1 FROM {name} LIMIT 1').fetchone()
                            for name in ('edits', 'photo_marks', 'photo_flags')):
                     return None
-                source.backup(copy)
+                source.backup(copy, pages=_COPY_PAGES, progress=step, sleep=.05)
+                if stop():
+                    return None
                 if copy.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
                     return None
             os.replace(stage, target)
         except (sqlite3.Error, OSError):     # (a full disk, a catalog that cannot be read: no copy today)
             return None
         finally:
-            stage.unlink(missing_ok=True)
-        for old in self.backups()[max(1, keep):]:
-            old.unlink(missing_ok=True)
+            try:
+                stage.unlink(missing_ok=True)
+            except OSError:
+                pass
+        for old in [copy for copy in self.backups() if copy != target][max(0, keep - 1):]:
+            try:
+                old.unlink(missing_ok=True)
+            except OSError:                 # (Windows: open in another program; removed another day)
+                continue
         return target
 
     @staticmethod
@@ -684,6 +717,17 @@ class EditStore:
                 continue
             else:
                 return
+
+    @staticmethod
+    def _whole(location, table):
+        """Whether every row of a table can be read."""
+        try:
+            with closing(sqlite3.connect(location, timeout=5.)) as db:
+                for _ in db.execute(f'SELECT * FROM {table} ORDER BY rowid'):
+                    pass
+            return True
+        except sqlite3.Error:
+            return False
 
     def read_many(self, paths, wait=5.):
         return self._run(lambda db: self._read_many(db, paths), wait)
